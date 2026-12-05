@@ -1007,19 +1007,42 @@
     document.getElementById('googleSignInBtn').addEventListener('click', () => {
       const msg = document.getElementById('accStatusMsg');
       if (!fbAuth) {
-        msg.textContent = 'Open the hosted GitHub Pages link to sign in with Google.';
+        msg.textContent = state.lang === 'ar' ? 'افتح لينك GitHub Pages عشان تسجل دخول بجوجل.' : 'Open the hosted GitHub Pages link to sign in with Google.';
         msg.classList.remove('hidden');
         return;
       }
       const provider = new firebase.auth.GoogleAuthProvider();
-      fbAuth.signInWithPopup(provider).then(() => {
-        msg.textContent = I18N[state.lang].accSaved;
-        msg.classList.remove('hidden');
-      }).catch((err) => {
-        msg.textContent = err.message || 'Sign-in failed';
-        msg.classList.remove('hidden');
-      });
+      const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+      if (isMobile) {
+        fbAuth.signInWithRedirect(provider).catch((err) => {
+          msg.textContent = err.code ? `${err.code}: ${err.message}` : (err.message || 'Sign-in failed');
+          msg.classList.remove('hidden');
+        });
+      } else {
+        fbAuth.signInWithPopup(provider).then(() => {
+          msg.textContent = I18N[state.lang].accSaved;
+          msg.classList.remove('hidden');
+        }).catch((err) => {
+          if (err && (err.code === 'auth/popup-blocked' || err.code === 'auth/operation-not-supported-in-this-environment')) {
+            fbAuth.signInWithRedirect(provider);
+          } else {
+            msg.textContent = err.code ? `${err.code}: ${err.message}` : (err.message || 'Sign-in failed');
+            msg.classList.remove('hidden');
+          }
+        });
+      }
     });
+
+    if (fbAuth) {
+      fbAuth.getRedirectResult().catch((err) => {
+        if (err && err.message) {
+          const msg = document.getElementById('accStatusMsg');
+          msg.textContent = err.code ? `${err.code}: ${err.message}` : err.message;
+          msg.classList.remove('hidden');
+          document.getElementById('accountModal').classList.remove('hidden');
+        }
+      });
+    }
 
     document.getElementById('googleSignOutBtn').addEventListener('click', () => {
       if (fbAuth) fbAuth.signOut();
