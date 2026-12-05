@@ -1,0 +1,1631 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Life System — Gym, Nutrition &amp; Alfa Scan Tracker</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Inter:wght@400;600;700;800&display=swap');
+    body {
+      font-family: 'Cairo', 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #f4f8f9;
+      color: #1e293b;
+    }
+    html[lang="en"] body {
+      font-family: 'Inter', 'Cairo', system-ui, -apple-system, sans-serif;
+    }
+    .tab-active {
+      background-color: #0f4c5c;
+      color: #ffffff;
+    }
+    .tab-inactive {
+      background-color: #ffffff;
+      color: #475569;
+    }
+    .check-card.checked {
+      background-color: #ecfdf5;
+      border-color: #10b981;
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-12">
+
+  <!-- Header -->
+  <header class="bg-[#0f4c5c] text-white shadow-md">
+    <div class="max-w-5xl mx-auto px-4 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div>
+        <h1 id="hdrTitle" class="text-xl sm:text-2xl font-extrabold tracking-tight">سيستم حياتك — المتابعة اليومية</h1>
+        <p id="hdrSub" class="text-xs sm:text-sm text-cyan-100 mt-0.5">١٢٤ كجم • خسارة دهون وتظبيط الجسم • حماية الكتف والركبة والضهر</p>
+      </div>
+      <div class="flex items-center gap-2 flex-wrap">
+        <button id="accountBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-500 hover:bg-emerald-600 text-white transition flex items-center gap-1.5">
+          <i data-lucide="user-check" class="w-4 h-4"></i>
+          <span id="accountBtnLabel">حسابي / حفظ</span>
+        </button>
+        <button id="langToggleBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-[#0f4c5c] hover:bg-cyan-50 transition flex items-center gap-1.5">
+          <i data-lucide="globe" class="w-4 h-4"></i>
+          <span id="langToggleLabel">EN</span>
+        </button>
+        <button id="modeToggleBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-500 hover:bg-amber-600 text-white transition flex items-center gap-1.5">
+          <i data-lucide="sparkles" class="w-4 h-4"></i>
+          <span id="modeToggleLabel">الوضع: شامل بالعبادات</span>
+        </button>
+        <button id="quickExportBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-white/15 hover:bg-white/25 text-white transition flex items-center gap-1.5">
+          <i data-lucide="download" class="w-4 h-4"></i>
+          <span id="quickExportLabel">تصدير</span>
+        </button>
+        <button id="resetWeekBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-white/15 hover:bg-white/25 text-white transition flex items-center gap-1.5">
+          <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+          <span id="resetWeekLabel">تصفير الأسبوع</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-5xl mx-auto px-4 mt-5 space-y-5">
+
+    <!-- Overall Fitness Rating (Starts at 20%) -->
+    <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-3.5 space-y-2">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center">
+            <i data-lucide="award" class="w-4 h-4"></i>
+          </span>
+          <div>
+            <div id="ratingTitle" class="text-xs sm:text-sm font-extrabold text-[#0f4c5c]">تقييمك العام في السيستم</div>
+            <div id="ratingSub" class="text-[11px] text-slate-500">يبدأ من ٢٠٪ ويعلى مع نزول وزنك وزيادة أوزان التمرين والالتزام</div>
+          </div>
+        </div>
+        <span id="overallRatingBadge" class="text-base sm:text-lg font-extrabold px-3 py-1 rounded-xl bg-[#0f4c5c] text-white">20%</span>
+      </div>
+      <div class="w-full bg-slate-100 rounded-full h-2.5 overflow-hidden">
+        <div id="overallRatingBar" class="bg-gradient-to-l from-amber-500 to-emerald-500 h-2.5 rounded-full transition-all duration-500" style="width: 20%"></div>
+      </div>
+    </section>
+
+    <!-- Day Selector Strip -->
+    <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-3">
+      <div class="flex items-center justify-between mb-2">
+        <span id="chooseDayLabel" class="text-xs font-bold text-slate-500">اختار اليوم:</span>
+        <span id="weeklyScoreBadge" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-cyan-50 text-[#0f4c5c] border border-cyan-200">إنجاز الأسبوع: 0%</span>
+      </div>
+      <div id="dayTabs" class="grid grid-cols-7 gap-1.5"></div>
+    </section>
+
+    <!-- Navigation Tabs -->
+    <nav class="grid grid-cols-5 gap-1.5 sm:gap-2">
+      <button type="button" data-view="today" class="nav-btn tab-active py-2.5 px-1.5 rounded-xl text-[11px] sm:text-sm font-bold shadow-sm border border-slate-200 transition flex items-center justify-center gap-1">
+        <i data-lucide="check-square" class="w-4 h-4 hidden sm:inline"></i>
+        <span id="navToday">متابعة اليوم</span>
+      </button>
+      <button type="button" data-view="workout" class="nav-btn tab-inactive py-2.5 px-1.5 rounded-xl text-[11px] sm:text-sm font-bold shadow-sm border border-slate-200 transition flex items-center justify-center gap-1">
+        <i data-lucide="dumbbell" class="w-4 h-4 hidden sm:inline"></i>
+        <span id="navWorkout">تمرينة اليوم</span>
+      </button>
+      <button type="button" data-view="food" class="nav-btn tab-inactive py-2.5 px-1.5 rounded-xl text-[11px] sm:text-sm font-bold shadow-sm border border-slate-200 transition flex items-center justify-center gap-1">
+        <i data-lucide="utensils" class="w-4 h-4 hidden sm:inline"></i>
+        <span id="navFood">الأكل</span>
+      </button>
+      <button type="button" data-view="progress" class="nav-btn tab-inactive py-2.5 px-1.5 rounded-xl text-[11px] sm:text-sm font-bold shadow-sm border border-slate-200 transition flex items-center justify-center gap-1">
+        <i data-lucide="trending-down" class="w-4 h-4 hidden sm:inline"></i>
+        <span id="navProgress">تطور الأوزان</span>
+      </button>
+      <button type="button" data-view="weekly" class="nav-btn tab-inactive py-2.5 px-1.5 rounded-xl text-[11px] sm:text-sm font-bold shadow-sm border border-slate-200 transition flex items-center justify-center gap-1">
+        <i data-lucide="calendar-days" class="w-4 h-4 hidden sm:inline"></i>
+        <span id="navWeekly">الأسبوع</span>
+      </button>
+    </nav>
+
+    <!-- VIEW 1: TODAY'S CHECKLIST + SHIFT & COMMUTE PLANNER -->
+    <section id="view-today" class="space-y-5">
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-slate-100 pb-3">
+          <div>
+            <h2 id="shiftCardTitle" class="text-base sm:text-lg font-extrabold text-[#0f4c5c]">مواعيد شفتك ومكان الشغل النهاردة</h2>
+            <p id="shiftCardSub" class="text-xs text-slate-500">اختار نوع الشفت (عادي أو شفتين أو لونج) والفرع عشان يطلعلك أوبشنات الجيم</p>
+          </div>
+          <span id="selectedDayTitle" class="text-sm font-extrabold px-3 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 self-start"></span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label id="shiftLabel" for="shiftSelect" class="block text-xs font-bold text-slate-600 mb-1">نوع الشفت (ألفا سكان)</label>
+            <select id="shiftSelect" class="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#0f4c5c]"></select>
+          </div>
+          <div id="singleBranchWrap">
+            <label id="branchLabel" for="branchSelect" class="block text-xs font-bold text-slate-600 mb-1">الفرع / وقت المواصلات</label>
+            <select id="branchSelect" class="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#0f4c5c]"></select>
+          </div>
+        </div>
+
+        <!-- Double Shift 2-Branch Builder -->
+        <div id="doubleShiftPanel" class="hidden rounded-xl border border-cyan-200 bg-cyan-50/60 p-3.5 space-y-3">
+          <div id="doublePanelTitle" class="text-xs font-extrabold text-[#0f4c5c]">حدد تفاصيل الشفتين (كل شفت بميعاده وفرعه):</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="bg-white rounded-lg border border-slate-200 p-2.5 space-y-2">
+              <div id="ds1Title" class="text-xs font-bold text-slate-700">الشفت الأول</div>
+              <select id="ds1Time" class="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold"></select>
+              <select id="ds1Branch" class="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold"></select>
+            </div>
+            <div class="bg-white rounded-lg border border-slate-200 p-2.5 space-y-2">
+              <div id="ds2Title" class="text-xs font-bold text-slate-700">الشفت التاني</div>
+              <select id="ds2Time" class="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold"></select>
+              <select id="ds2Branch" class="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold"></select>
+            </div>
+          </div>
+        </div>
+
+        <div id="shiftOptionsBox" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+      </div>
+
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 id="dailyChecklistTitle" class="text-base sm:text-lg font-extrabold text-[#0f4c5c]">قائمة الـ Check اليومية</h2>
+          <span id="dailyProgressText" class="text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">0 / 8</span>
+        </div>
+        <div class="w-full bg-slate-100 rounded-full h-2.5 overflow-hidden">
+          <div id="dailyProgressBar" class="bg-emerald-500 h-2.5 rounded-full transition-all duration-300" style="width: 0%"></div>
+        </div>
+        <div id="habitList" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1"></div>
+      </div>
+    </section>
+
+    <!-- VIEW 2: WORKOUT FOR SELECTED DAY -->
+    <section id="view-workout" class="hidden space-y-4">
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-slate-100 pb-3">
+          <div>
+            <h2 id="workoutTitle" class="text-base sm:text-lg font-extrabold text-[#0f4c5c]"></h2>
+            <p id="workoutSubtitle" class="text-xs text-slate-500"></p>
+          </div>
+          <button id="workoutCardioBtn" type="button" class="text-xs font-bold px-3 py-2 rounded-xl border transition flex items-center gap-2 self-start"></button>
+        </div>
+        <div id="exerciseList" class="space-y-2"></div>
+      </div>
+
+      <div class="bg-amber-50 border border-amber-200 rounded-xl p-4">
+        <h3 class="text-sm font-extrabold text-amber-900 mb-1.5 flex items-center gap-1.5">
+          <i data-lucide="shield-alert" class="w-4 h-4"></i>
+          <span id="jointTitle">تذكير حماية المفاصل والتسخين (٥ دقايق)</span>
+        </h3>
+        <ul id="jointList" class="text-xs sm:text-sm text-amber-900 space-y-1 list-disc list-inside"></ul>
+      </div>
+    </section>
+
+    <!-- VIEW 3: BUDGET NUTRITION -->
+    <section id="view-food" class="hidden space-y-4">
+      <div id="foodKpis" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
+
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <h2 id="foodPlanTitle" class="text-base sm:text-lg font-extrabold text-[#0f4c5c]">جدول الأكل الاقتصادي (المتوفر حالياً)</h2>
+          <div class="flex items-center gap-2">
+            <label id="carbLabel" for="carbSelect" class="text-xs font-bold text-slate-600">نشويات الغدا:</label>
+            <select id="carbSelect" class="rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1 text-xs font-bold"></select>
+          </div>
+        </div>
+        <div id="mealCards" class="space-y-2.5"></div>
+      </div>
+    </section>
+
+    <!-- VIEW 4: PROGRESS & WEIGHTS TRACKER -->
+    <section id="view-progress" class="hidden space-y-5">
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-slate-100 pb-3">
+          <div>
+            <h2 id="weightTrackerTitle" class="text-base sm:text-lg font-extrabold text-[#0f4c5c]">متابعة وزن الجسم أسبوع بأسبوع</h2>
+            <p id="weightTrackerSub" class="text-xs text-slate-500">سجل وزنك كل أسبوع وشوف التطور والفرق عن نقطة البداية (١٢٤ كجم)</p>
+          </div>
+          <span id="weightDeltaBadge" class="text-xs font-extrabold px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 self-start"></span>
+        </div>
+
+        <form id="weightForm" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <input id="weightWeekInput" type="text" class="rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#0f4c5c]" required />
+          <input id="weightValInput" type="number" step="0.1" min="50" max="250" class="rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#0f4c5c]" required />
+          <button id="weightSubmitBtn" type="submit" class="rounded-lg bg-[#0f4c5c] hover:bg-[#0b3b47] text-white font-bold text-sm py-2 px-4 transition">تسجيل الوزن</button>
+        </form>
+
+        <div class="relative h-56 w-full">
+          <canvas id="weightChart"></canvas>
+        </div>
+
+        <div id="weightHistoryList" class="flex flex-wrap gap-2"></div>
+      </div>
+
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 space-y-4">
+        <div class="border-b border-slate-100 pb-3">
+          <h2 id="liftTrackerTitle" class="text-base sm:text-lg font-extrabold text-[#0f4c5c]">تطور أوزان التمارين (Progressive Overload)</h2>
+          <p id="liftTrackerSub" class="text-xs text-slate-500">سجل أوزانك في كل جهاز أسبوعياً عشان نتقل الأحمال واحدة واحدة</p>
+        </div>
+
+        <form id="liftForm" class="grid grid-cols-1 sm:grid-cols-5 gap-2.5">
+          <select id="liftExerciseSelect" class="sm:col-span-2 rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#0f4c5c]">
+            <option value="Incline Chest Press">Incline Chest Press (صدر عالي)</option>
+            <option value="Flat Chest Press">Flat Chest Press (صدر مستوي)</option>
+            <option value="Pec Deck (Chest)">Pec Deck (فراشة صدر)</option>
+            <option value="Shoulder Press">Shoulder Press (جهاز الكتف)</option>
+            <option value="Lateral Raises">Lateral Raises (رفرفة جانبي)</option>
+            <option value="Rope Triceps Pushdown">Rope Triceps Pushdown (تراي حبل)</option>
+            <option value="Lat Pulldown">Lat Pulldown (سحب عالي)</option>
+            <option value="Chest-Supported Row">Chest-Supported Row (سحب بمسند)</option>
+            <option value="Plate-Loaded High Row">Plate-Loaded High Row (سحب عالي حر)</option>
+            <option value="Seated Cable Row">Seated Cable Row (سحب أرضي)</option>
+            <option value="Reverse Pec Deck">Reverse Pec Deck (كتف خلفي)</option>
+            <option value="Biceps Curl Machine">Biceps Curl Machine (ماشين باي)</option>
+            <option value="EZ-Bar / DB Curls">EZ-Bar / DB Curls (باي بار أو دمبل)</option>
+            <option value="Leg Press 45°">Leg Press 45° (دفع رجل)</option>
+            <option value="Leg Extension">Leg Extension (أماميات رجل)</option>
+            <option value="Kneeling Leg Curl">Kneeling Leg Curl (خلفيات راكع)</option>
+            <option value="Hip Abductor / Adductor">Hip Abductor / Adductor (ضامة ورفرفة)</option>
+            <option value="Seated Calf Raise">Seated Calf Raise (سمانة جالس)</option>
+          </select>
+          <input id="liftWeightInput" type="number" step="0.5" min="1" max="500" class="rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#0f4c5c]" required />
+          <input id="liftRepsInput" type="number" step="1" min="1" max="100" class="rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#0f4c5c]" required />
+          <button id="liftSubmitBtn" type="submit" class="rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold text-sm py-2 px-4 transition">حفظ</button>
+        </form>
+
+        <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-2">
+          <div id="liftChartTitle" class="text-xs font-extrabold text-[#0f4c5c]"></div>
+          <div class="relative h-48 w-full">
+            <canvas id="liftChart"></canvas>
+          </div>
+        </div>
+        <div id="liftLogsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+      </div>
+    </section>
+
+    <!-- VIEW 5: WEEKLY OVERVIEW MATRIX -->
+    <section id="view-weekly" class="hidden space-y-4">
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 overflow-x-auto">
+        <div class="flex items-center justify-between mb-3">
+          <h2 id="weeklyMatrixTitle" class="text-base sm:text-lg font-extrabold text-[#0f4c5c]">جدول المتابعة الأسبوعي الكامل</h2>
+          <span id="weeklyMatrixHint" class="text-xs text-slate-500">اضغط على أي خانة لتعليمها</span>
+        </div>
+        <table class="w-full text-xs sm:text-sm border-collapse min-w-[540px]">
+          <thead id="weeklyTableHead"></thead>
+          <tbody id="weeklyTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Account & Cloud Sync Modal -->
+  <div id="accountModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl max-w-md w-full p-5 shadow-xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+        <h3 id="accModalTitle" class="text-base font-extrabold text-[#0f4c5c]">حساب جوجل والمزامنة السحابية</h3>
+        <button id="closeAccountBtn" type="button" class="text-slate-400 hover:text-slate-600 font-bold text-lg">×</button>
+      </div>
+      <p id="accNote" class="text-xs text-slate-600 leading-relaxed">
+        سجل دخول بحساب Google بتاعك عشان كل بياناتك (الوزن، الأوزان، الشفتات، والـ Check) تتحفظ أوتوماتيك على السحابة وتفتحها من أي موبايل أو كمبيوتر.
+      </p>
+      <div id="googleAuthBox" class="space-y-2.5">
+        <button id="googleSignInBtn" type="button" class="w-full py-2.5 px-4 rounded-xl bg-[#0f4c5c] hover:bg-[#0b3b47] text-white text-sm font-bold flex items-center justify-center gap-2 shadow-sm transition">
+          <i data-lucide="log-in" class="w-4 h-4"></i>
+          <span id="googleSignInLabel">تسجيل الدخول بحساب Google</span>
+        </button>
+        <div id="signedInUserBox" class="hidden rounded-xl bg-emerald-50 border border-emerald-200 p-3 flex items-center justify-between gap-2">
+          <div>
+            <div id="signedInName" class="text-xs font-extrabold text-emerald-900"></div>
+            <div id="signedInEmail" class="text-[11px] text-emerald-700"></div>
+          </div>
+          <button id="googleSignOutBtn" type="button" class="px-3 py-1.5 rounded-lg bg-white border border-emerald-300 text-xs font-bold text-emerald-800 hover:bg-emerald-100">خروج</button>
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100">
+        <button id="exportBackupBtn" type="button" class="py-2 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-1.5">
+          <i data-lucide="download" class="w-4 h-4"></i>
+          <span id="exportLabel">تصدير نسخة (JSON)</span>
+        </button>
+        <label class="py-2 px-3 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer">
+          <i data-lucide="upload" class="w-4 h-4"></i>
+          <span id="importLabel">استيراد نسخة</span>
+          <input id="importBackupInput" type="file" accept=".json,application/json" class="hidden" />
+        </label>
+      </div>
+      <div id="accStatusMsg" class="hidden text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg p-2 text-center"></div>
+    </div>
+  </div>
+
+  <!-- In-page Confirmation Modal for Reset -->
+  <div id="resetModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl max-w-sm w-full p-5 shadow-xl space-y-4">
+      <h3 id="modalTitle" class="text-base font-extrabold text-slate-800">تصفير متابعة الأسبوع؟</h3>
+      <p id="modalDesc" class="text-sm text-slate-600">هيمسح علامات الـ Check بتاعة الأسبوع الحالي عشان تبدأ أسبوع جديد من السبت (سجل أوزانك هيفضل محفوظ).</p>
+      <div class="flex items-center justify-end gap-2">
+        <button id="cancelResetBtn" type="button" class="px-4 py-2 rounded-lg text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700">إلغاء</button>
+        <button id="confirmResetBtn" type="button" class="px-4 py-2 rounded-lg text-xs font-bold bg-red-600 hover:bg-red-700 text-white">تصفير الكل</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const I18N = {
+      ar: {
+        hdrTitle: 'سيستم حياتك — المتابعة اليومية',
+        hdrSub: '١٢٤ كجم • خسارة دهون وتظبيط الجسم • حماية الكتف والركبة والضهر',
+        langBtn: 'EN', accBtn: 'دخول بجوجل', accTitle: 'حساب جوجل والمزامنة السحابية', accNote: 'سجل دخول بحساب Google بتاعك عشان كل بياناتك (الوزن، الأوزان، الشفتات، والـ Check) تتحفظ أوتوماتيك على السحابة وتفتحها من أي موبايل أو كمبيوتر.', gSignIn: 'تسجيل الدخول بحساب Google', gSignOut: 'خروج', expLbl: 'تصدير نسخة (JSON)', impLbl: 'استيراد نسخة', accSaved: 'تم تسجيل الدخول ومزامنة بياناتك!', accImpOk: 'تم استرجاع بياناتك بنجاح!', accImpErr: 'ملف النسخة الاحتياطية غير صحيح.',
+        modeWith: 'الوضع: شامل بالعبادات',
+        modeFit: 'الوضع: رياضي فقط',
+        resetBtn: 'تصفير الأسبوع', quickExp: 'تصدير', liftChartLbl: (ex) => `كرف تطور وزن: ${ex}`,
+        ratingTitle: 'تقييمك العام في السيستم', ratingSub: 'يبدأ من ٢٠٪ ويعلى مع نزول وزنك وزيادة أوزان التمرين والالتزام', chooseDay: 'اختار اليوم:',
+        weekScore: (p) => `إنجاز الأسبوع: ${p}%`,
+        nav: { today: 'متابعة اليوم', workout: 'تمرينة اليوم', food: 'الأكل', progress: 'تطور الأوزان', weekly: 'الأسبوع' },
+        shiftCardTitle: 'مواعيد شفتك ومكان الشغل النهاردة',
+        shiftCardSub: 'اختار نوع الشفت (عادي أو شفتين أو لونج) والفرع عشان يطلعلك أوبشنات الجيم',
+        dayTitle: (n) => `يوم ${n}`,
+        shiftLabel: 'نوع الشفت (ألفا سكان)',
+        branchLabel: 'الفرع / وقت المواصلات',
+        doublePanelTitle: 'حدد تفاصيل الشفتين (كل شفت بميعاده وفرعه):',
+        ds1Title: 'الشفت الأول',
+        ds2Title: 'الشفت التاني',
+        shifts: [
+          ['morning', 'صباحي (٨:٣٠ ص – ٣:٣٠ م)'],
+          ['s10_5', 'صباحي متأخر (١٠:٠٠ ص – ٥:٠٠ م)'],
+          ['s12_7', 'الظهر (١٢:٠٠ م – ٧:٠٠ م)'],
+          ['s1_8', 'بعد الظهر (١:٠٠ م – ٨:٠٠ م)'],
+          ['mid', 'وسط (٢:٠٠ م – ٩:٠٠ م)'],
+          ['evening', 'مسائي (٣:٣٠ م – ١٠:٣٠ م)'],
+          ['evening_maskan', 'مسائي مسكن (٥:٠٠ م – ١١:٠٠ م)'],
+          ['s1_1030', 'ممتد (١:٠٠ م – ١٠:٣٠ م)'],
+          ['s2_1030', 'ممتد (٢:٠٠ م – ١٠:٣٠ م)'],
+          ['s3_11', 'مسائي (٣:٠٠ م – ١١:٠٠ م)'],
+          ['long', 'شفت لونج (٨:٣٠ ص – ١٠:٣٠ م)'],
+          ['long_maskan', 'لونج مسكن (١١:٠٠ ص – ١١:٠٠ م)'],
+          ['double', 'شفتين في نفس اليوم (Double Shift)'],
+          ['off', 'أجازة / يوم حر']
+        ],
+        singleShifts: [
+          ['8:30–3:30', '٨:٣٠ ص – ٣:٣٠ م'],
+          ['10:00–5:00', '١٠:٠٠ ص – ٥:٠٠ م'],
+          ['12:00–7:00', '١٢:٠٠ م – ٧:٠٠ م'],
+          ['1:00–8:00', '١:٠٠ م – ٨:٠٠ م'],
+          ['2:00–9:00', '٢:٠٠ م – ٩:٠٠ م'],
+          ['3:30–10:30', '٣:٣٠ م – ١٠:٣٠ م'],
+          ['5:00–11:00', '٥:٠٠ م – ١١:٠٠ م'],
+          ['1:00–10:30', '١:٠٠ م – ١٠:٣٠ م'],
+          ['2:00–10:30', '٢:٠٠ م – ١٠:٣٠ م'],
+          ['3:00–11:00', '٣:٠٠ م – ١١:٠٠ م']
+        ],
+        branches: [
+          ['maskan', 'مسكن (~٢٠–٣٠ دقيقة مشوار)'],
+          ['heliopolis', 'مصر الجديدة (~٤٠ دقيقة مواصلات)'],
+          ['makram', 'مكرم (~٥٠–٦٠ دقيقة مواصلات)'],
+          ['tagamoa', 'التجمع (~٦٠–٩٠ دقيقة مواصلات)']
+        ],
+        dailyChecklistTitle: 'قائمة الـ Check اليومية',
+        restWorkoutLabel: 'التمرين (يوم راحة)',
+        cardioPrefix: 'الكارديو:',
+        jointTitle: 'تذكير حماية المفاصل والتسخين (٥ دقايق)',
+        joints: [
+          '<strong>الكتف:</strong> تسخين ٥ دقايق + أجهزة ودمبلز مائلة ٣٠° بدل البار المستقيم التقيل.',
+          '<strong>الركبة:</strong> في الـ Leg Press انزل لزاوية ٩٠° بس ومتفردش ركبتك للآخر.',
+          '<strong>أسفل الضهر:</strong> اعتمد على مسند الصدر في السحب وقوي القطنية على الدكة بوزن الجسم.'
+        ],
+        foodKpis: [
+          ['السعرات اليومية', '٢,٣٥٠ – ٢,٥٠٠'],
+          ['البروتين', '١٧٥ – ١٨٥ جم'],
+          ['الميه', '٣.٥ – ٤ لتر'],
+          ['النوم المتاح', '٥ – ٦ ساعات']
+        ],
+        foodPlanTitle: 'جدول الأكل الاقتصادي (المتوفر حالياً)',
+        carbLabel: 'نشويات الغدا:',
+        carbs: [
+          ['rice', 'رز مصري (٦–٨ معالق)'],
+          ['potato', 'بطاطس مسلوقة/مشوية (٢ وسط)'],
+          ['bread', 'عيش بلدي (نص رغيف)']
+        ],
+        weightTrackerTitle: 'متابعة وزن الجسم أسبوع بأسبوع',
+        weightTrackerSub: 'سجل وزنك كل أسبوع وشوف التطور والفرق عن نقطة البداية (١٢٤ كجم)',
+        weightWeekPh: 'الأسبوع (مثلاً: الأسبوع ٢)',
+        weightValPh: 'الوزن بالكيلو (مثلاً: 122.5)',
+        weightSubmit: 'تسجيل الوزن',
+        liftTrackerTitle: 'تطور أوزان التمارين (Progressive Overload)',
+        liftTrackerSub: 'سجل أوزانك في كل جهاز أسبوعياً عشان نتقل الأحمال واحدة واحدة',
+        liftValPh: 'الوزن (كجم)',
+        liftSubmit: 'حفظ الوزن',
+        unlogged: 'لسه متسجلش',
+        liftPrompt: 'سجل أول وزن ليك في التمرين ده',
+        liftHist: (arr) => `التطور: ${arr.map(x => typeof x === 'object' ? `${x.w}كجم×${x.r}` : `${x}كجم`).join(' ⬅ ')}`,
+        weeklyMatrixTitle: 'جدول المتابعة الأسبوعي الكامل',
+        weeklyMatrixHint: 'اضغط على أي خانة لتعليمها',
+        dayCol: 'اليوم',
+        restCell: 'راحة',
+        modalTitle: 'تصفير متابعة الأسبوع؟',
+        modalDesc: 'هيمسح علامات الـ Check بتاعة الأسبوع الحالي عشان تبدأ أسبوع جديد من السبت (سجل أوزانك هيفضل محفوظ).',
+        cancel: 'إلغاء',
+        confirm: 'تصفير الكل'
+      },
+      en: {
+        hdrTitle: 'Life System — Daily Tracker',
+        hdrSub: '124 kg • Fat Loss & Body Recomp • Shoulder, Knee & Lower-Back Safe',
+        langBtn: 'عربي', accBtn: 'Google Sign-In', accTitle: 'Google Account & Cloud Sync', accNote: 'Sign in with Google to automatically sync your weights, shifts, and daily checks across your phone and PC.', gSignIn: 'Sign in with Google', gSignOut: 'Sign Out', expLbl: 'Export Backup (JSON)', impLbl: 'Import Backup', accSaved: 'Signed in & synced!', accImpOk: 'Backup restored successfully!', accImpErr: 'Invalid backup file.',
+        modeWith: 'Mode: Full (with Ibadat)',
+        modeFit: 'Mode: Fitness Only',
+        resetBtn: 'Reset Week', quickExp: 'Export', liftChartLbl: (ex) => `Weight Progression: ${ex}`,
+        ratingTitle: 'Overall System Rating', ratingSub: 'Starts at 20% and climbs as your weight drops, lifts rise & habits stick', chooseDay: 'Select Day:',
+        weekScore: (p) => `Weekly Progress: ${p}%`,
+        nav: { today: 'Today', workout: 'Workout', food: 'Nutrition', progress: 'Weights', weekly: 'Weekly' },
+        shiftCardTitle: "Today's Shift & Branch Commute",
+        shiftCardSub: 'Pick your shift (single, double, or long) and branch to see your best gym windows',
+        dayTitle: (n) => n,
+        shiftLabel: 'Shift Type (Alfa Scan)',
+        branchLabel: 'Branch / Commute Time',
+        doublePanelTitle: 'Configure Both Shifts (Time & Branch for Each):',
+        ds1Title: 'Shift 1',
+        ds2Title: 'Shift 2',
+        shifts: [
+          ['morning', 'Morning (8:30 AM – 3:30 PM)'],
+          ['s10_5', 'Late Morning (10:00 AM – 5:00 PM)'],
+          ['s12_7', 'Noon (12:00 PM – 7:00 PM)'],
+          ['s1_8', 'Afternoon (1:00 PM – 8:00 PM)'],
+          ['mid', 'Mid (2:00 PM – 9:00 PM)'],
+          ['evening', 'Evening (3:30 PM – 10:30 PM)'],
+          ['evening_maskan', 'Evening Maskan (5:00 PM – 11:00 PM)'],
+          ['s1_1030', 'Extended (1:00 PM – 10:30 PM)'],
+          ['s2_1030', 'Extended (2:00 PM – 10:30 PM)'],
+          ['s3_11', 'Evening (3:00 PM – 11:00 PM)'],
+          ['long', 'Long Shift (8:30 AM – 10:30 PM)'],
+          ['long_maskan', 'Long Maskan (11:00 AM – 11:00 PM)'],
+          ['double', 'Double Shift (2 Shifts Same Day)'],
+          ['off', 'Day Off / Rest']
+        ],
+        singleShifts: [
+          ['8:30–3:30', '8:30 AM – 3:30 PM'],
+          ['10:00–5:00', '10:00 AM – 5:00 PM'],
+          ['12:00–7:00', '12:00 PM – 7:00 PM'],
+          ['1:00–8:00', '1:00 PM – 8:00 PM'],
+          ['2:00–9:00', '2:00 PM – 9:00 PM'],
+          ['3:30–10:30', '3:30 PM – 10:30 PM'],
+          ['5:00–11:00', '5:00 PM – 11:00 PM'],
+          ['1:00–10:30', '1:00 PM – 10:30 PM'],
+          ['2:00–10:30', '2:00 PM – 10:30 PM'],
+          ['3:00–11:00', '3:00 PM – 11:00 PM']
+        ],
+        branches: [
+          ['maskan', 'Maskan (~20–30 min commute)'],
+          ['heliopolis', 'Heliopolis (~40 min commute)'],
+          ['makram', 'Makram (~50–60 min commute)'],
+          ['tagamoa', 'Tagamoa (~60–90 min commute)']
+        ],
+        dailyChecklistTitle: 'Daily Checklist',
+        restWorkoutLabel: 'Workout (Rest Day)',
+        cardioPrefix: 'Cardio:',
+        jointTitle: 'Joint Protection & 5-Min Warm-Up',
+        joints: [
+          '<strong>Shoulders:</strong> 5-min warm-up + 30° incline dumbbells & machines instead of heavy flat barbell.',
+          '<strong>Knees:</strong> Stop Leg Press at 90° depth and avoid locking knees at the top.',
+          '<strong>Lower Back:</strong> Use chest-supported rows and strengthen lower back on the bodyweight extension bench.'
+        ],
+        foodKpis: [
+          ['Daily Calories', '2,350 – 2,500'],
+          ['Protein Target', '175 – 185 g'],
+          ['Water Intake', '3.5 – 4 L'],
+          ['Available Sleep', '5 – 6 hrs']
+        ],
+        foodPlanTitle: 'Budget-Friendly Meal Plan',
+        carbLabel: 'Lunch Carbs:',
+        carbs: [
+          ['rice', 'Egyptian Rice (6–8 tbsp)'],
+          ['potato', 'Boiled/Baked Potatoes (2 med)'],
+          ['bread', 'Baladi Bread (1/2 loaf)']
+        ],
+        weightTrackerTitle: 'Weekly Body Weight Tracker',
+        weightTrackerSub: 'Log your weight weekly to track fat loss from your 124 kg starting point',
+        weightWeekPh: 'Week (e.g. Week 2)',
+        weightValPh: 'Weight in kg (e.g. 122.5)',
+        weightSubmit: 'Log Weight',
+        liftTrackerTitle: 'Lifting Weights Tracker (Progressive Overload)',
+        liftTrackerSub: 'Log your working weights per machine to progress safely week by week',
+        liftValPh: 'Weight (kg)',
+        liftSubmit: 'Save Lift',
+        unlogged: 'Not logged yet',
+        liftPrompt: 'Log your first working weight here',
+        liftHist: (arr) => `History: ${arr.map(x => typeof x === 'object' ? `${x.w}kg×${x.r}` : `${x}kg`).join(' → ')}`,
+        weeklyMatrixTitle: 'Full Weekly Habit Matrix',
+        weeklyMatrixHint: 'Tap any box to toggle',
+        dayCol: 'Day',
+        restCell: 'Rest',
+        modalTitle: 'Reset This Week?',
+        modalDesc: 'This clears this week’s habit checkboxes so you can start fresh on Saturday (weight logs stay saved).',
+        cancel: 'Cancel',
+        confirm: 'Reset All'
+      }
+    };
+
+    const DAYS = [
+      { id: 'sat', ar: 'السبت', arShort: 'سبت', en: 'Saturday', enShort: 'Sat' },
+      { id: 'sun', ar: 'الأحد', arShort: 'أحد', en: 'Sunday', enShort: 'Sun' },
+      { id: 'mon', ar: 'الاتنين', arShort: 'اتنين', en: 'Monday', enShort: 'Mon' },
+      { id: 'tue', ar: 'التلات', arShort: 'تلات', en: 'Tuesday', enShort: 'Tue' },
+      { id: 'wed', ar: 'الأربع', arShort: 'أربع', en: 'Wednesday', enShort: 'Wed' },
+      { id: 'thu', ar: 'الخميس', arShort: 'خميس', en: 'Thursday', enShort: 'Thu' },
+      { id: 'fri', ar: 'الجمعة', arShort: 'جمعة', en: 'Friday', enShort: 'Fri' }
+    ];
+
+    const CORE_HABITS = [
+      { id: 'workout', ar: 'التمرين', en: 'Workout', icon: 'dumbbell' },
+      { id: 'food', ar: 'الأكل', en: 'Food', icon: 'utensils' },
+      { id: 'water', ar: 'ميه ٣.٥–٤ لتر', en: 'Water 3.5–4L', icon: 'droplets' },
+      { id: 'steps', ar: '٨ آلاف خطوة', en: '8,000 Steps', icon: 'footprints' },
+      { id: 'sleep', ar: 'نوم ٥–٦ ساعات', en: 'Sleep 5–6h', icon: 'moon' }
+    ];
+
+    const IBADAT_HABITS = [
+      { id: 'prayer', ar: 'الصلاة في مواعيدها', en: 'Prayers on Time', icon: 'compass' },
+      { id: 'quran', ar: 'ورد القرآن', en: 'Quran Wird', icon: 'book-open' },
+      { id: 'adhkar', ar: 'الأذكار', en: 'Adhkar', icon: 'heart' }
+    ];
+
+    const WORKOUTS = {
+      sat: {
+        ar: {
+          title: 'السبت — دفع (صدر، كتف، تراي)',
+          subtitle: 'تركيز على الأجهزة والدمبلز المائلة لحماية الكتف',
+          cardio: '٢٠ دقيقة مشي مائل على التريدميل',
+          exercises: [
+            'جهاز Incline Chest Press أو دمبل مائل ٣٠° — ٣ × ١٠–١٢',
+            'فراشة صدر (Pec Deck) — ٣ × ١٢',
+            'جهاز الكتف (Shoulder Press) — ٣ × ١٠–١٢',
+            'رفرفة جانبي بالدمبل — ٣ × ١٢–١٥',
+            'تراي بالحبل على البوابة الصغيرة — ٣ × ١٢'
+          ]
+        },
+        en: {
+          title: 'Saturday — Push (Chest, Shoulders, Triceps)',
+          subtitle: 'Incline dumbbells & guided machines for shoulder safety',
+          cardio: '20 min incline treadmill walk',
+          exercises: [
+            'Incline Chest Press Machine or 30° Incline DB — 3 × 10–12',
+            'Pec Deck Butterfly — 3 × 12',
+            'Shoulder Press Machine — 3 × 10–12',
+            'Dumbbell Lateral Raises — 3 × 12–15',
+            'Rope Triceps Pushdown (Small Cable Tower) — 3 × 12'
+          ]
+        }
+      },
+      sun: {
+        ar: {
+          title: 'الأحد — سحب (ضهر، كتف خلفي، باي)',
+          subtitle: 'أجهزة بمسند صدر لحماية أسفل الضهر',
+          cardio: '٢٠ دقيقة عجل أو تريدميل',
+          exercises: [
+            'سحب عالي بالكابل (Lat Pulldown) — ٣ × ١٠–١٢',
+            'جهاز السحب بمسند صدر (Chest-Supported Row) — ٣ × ١٠–١٢',
+            'سحب أرضي على الكابل بالثمانية — ٣ × ١٢',
+            'فراشة كتف خلفي (Reverse Pec Deck) — ٣ × ١٢–١٥',
+            'ماشين الباي (Biceps Machine) + هامر بالدمبل — ٣ × ١٠–١٢'
+          ]
+        },
+        en: {
+          title: 'Sunday — Pull (Back, Rear Delts, Biceps)',
+          subtitle: 'Chest-supported machines to protect lower back',
+          cardio: '20 min bike or treadmill',
+          exercises: [
+            'Lat Pulldown (Cable) — 3 × 10–12',
+            'Plate-Loaded Chest-Supported Row — 3 × 10–12',
+            'Seated Cable Row (V-Bar) — 3 × 12',
+            'Reverse Pec Deck (Rear Delts) — 3 × 12–15',
+            'Biceps Curl Machine + DB Hammer Curls — 3 × 10–12'
+          ]
+        }
+      },
+      mon: {
+        ar: {
+          title: 'الاتنين — رجل + بطن',
+          subtitle: 'مدى حركة ٩٠° في دفع الرجل بدون فرد كامل للركبة',
+          cardio: '١٥ دقيقة عجل خفيف لفك الرجل',
+          exercises: [
+            'دفع رجل ٤٥° (Leg Press بمدى ٩٠°) — ٣ × ١٠–١٢',
+            'أماميات (Leg Extension) — ٣ × ١٢',
+            'خلفيات راكع (Kneeling Leg Curl) — ٣ × ١٠–١٢',
+            'سمانة جالس (Seated Calf Raise) — ٣ × ١٥',
+            'بطن على جهاز المتوازي (رفع ركبة) — ٣ × ١٢'
+          ]
+        },
+        en: {
+          title: 'Monday — Legs + Core',
+          subtitle: 'Controlled 90° knee depth without full lockout',
+          cardio: '15 min light cycling cooldown',
+          exercises: [
+            '45° Leg Press (90° depth) — 3 × 10–12',
+            'Leg Extension — 3 × 12',
+            'Lateral Kneeling Leg Curl — 3 × 10–12',
+            'Seated Calf Raise — 3 × 15',
+            "Captain's Chair Knee Raises — 3 × 12"
+          ]
+        }
+      },
+      tue: {
+        ar: {
+          title: 'التلات — استشفاء نشط + قطنية',
+          subtitle: 'فك المفاصل وتقوية أسفل الضهر بوزن الجسم',
+          cardio: '٣٥–٤٠ دقيقة إليبتيكال أو تريدميل أو بوكس خفيف على UFC Bag',
+          exercises: [
+            'دكة القطنية (Back Extension) بوزن الجسم — ٣ × ١٢',
+            'تمرين Plank — ٣ × ٣٠ ثانية',
+            'إطالات وموبيليتي للكتف والحوض — ١٠ دقايق'
+          ]
+        },
+        en: {
+          title: 'Tuesday — Active Recovery + Lower Back',
+          subtitle: 'Joint mobility & bodyweight lower-back strengthening',
+          cardio: '35–40 min elliptical, treadmill, or light UFC heavy bag',
+          exercises: [
+            '45° Back Extension (Bodyweight) — 3 × 12',
+            'Plank — 3 × 30 sec',
+            'Shoulder & Hip Mobility Stretching — 10 min'
+          ]
+        }
+      },
+      wed: {
+        ar: {
+          title: 'الأربع — علوي شامل (Upper)',
+          subtitle: 'تنشيط الجزء العلوي بالكامل بأوزان متوسطة',
+          cardio: '٢٠ دقيقة إليبتيكال متوسط',
+          exercises: [
+            'جهاز السحب العالي بوزن حر (High Row) — ٣ × ١٠–١٢',
+            'جهاز الشست فلات (Flat Chest Press) — ٣ × ١٠–١٢',
+            'سحب ضيق بمسند صدر — ٣ × ١٠–١٢',
+            'رفرفة جانبي كيبل من البوابة — ٣ × ١٢–١٥',
+            'سوبر سيت: باي بار زجزاج + تراي بالمسطرة — ٣ × ١٢'
+          ]
+        },
+        en: {
+          title: 'Wednesday — Full Upper Body',
+          subtitle: 'Balanced upper-body volume at moderate loads',
+          cardio: '20 min moderate elliptical',
+          exercises: [
+            'Plate-Loaded High Row — 3 × 10–12',
+            'Flat Chest Press Machine — 3 × 10–12',
+            'Narrow-Grip Chest-Supported Row — 3 × 10–12',
+            'Cable Lateral Raises — 3 × 12–15',
+            'Superset: EZ-Bar Curls + Straight-Bar Pushdowns — 3 × 12'
+          ]
+        }
+      },
+      thu: {
+        ar: {
+          title: 'الخميس — سفلي + ثبات الركبة',
+          subtitle: 'تقوية الخلفيات وعضلات الحوض لحماية الركبة',
+          cardio: '٢٥ دقيقة مشي على التريدميل',
+          exercises: [
+            'دفع رجل ٤٥° (وضع قدم عالي للخلفيات) — ٣ × ١٠–١٢',
+            'خلفيات راكع (Kneeling Leg Curl) — ٣ × ١٢',
+            'جهاز الضامة والرفرفة للحوض (Abductor / Adductor) — ٣ × ١٥',
+            'سمانة جالس — ٣ × ١٥',
+            'دكة القطنية بوزن الجسم — ٢ × ١٥'
+          ]
+        },
+        en: {
+          title: 'Thursday — Lower Body + Knee Stability',
+          subtitle: 'Posterior chain & hip stabilizers for knee protection',
+          cardio: '25 min treadmill walk',
+          exercises: [
+            '45° Leg Press (High Foot Placement) — 3 × 10–12',
+            'Kneeling Leg Curl — 3 × 12',
+            'Hip Abductor / Adductor Machine — 3 × 15',
+            'Seated Calf Raise — 3 × 15',
+            'Bodyweight Back Extension — 2 × 15'
+          ]
+        }
+      },
+      fri: {
+        ar: {
+          title: 'الجمعة — راحة تامة وترفيه',
+          subtitle: 'يوم الأجازة والاستشفاء (ممنوع جيم أو مجهود شاق)',
+          cardio: 'حركة طبيعية ومشي خفيف فقط',
+          exercises: ['راحة عضلية كاملة + ابعت جدول شفتات الأسبوع الجاي عشان نظبط المواعيد']
+        },
+        en: {
+          title: 'Friday — Full Rest & Leisure',
+          subtitle: 'Scheduled off day for recovery and fun',
+          cardio: 'Normal daily movement only',
+          exercises: ['Full rest + send next week’s Alfa Scan shift schedule to plan the week']
+        }
+      }
+    };
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyDp024vy2SnDjQKMe2b5bmo9ltw7cmFczM",
+      authDomain: "life-system-9398b.firebaseapp.com",
+      databaseURL: "https://life-system-9398b-default-rtdb.europe-west1.firebasedatabase.app",
+      projectId: "life-system-9398b",
+      storageBucket: "life-system-9398b.firebasestorage.app",
+      messagingSenderId: "465080327795",
+      appId: "1:465080327795:web:68745091521a06556b1406",
+      measurementId: "G-DHWT09KLMK"
+    };
+
+    let fbAuth = null;
+    let fbDb = null;
+    let currentUser = null;
+    try {
+      if (typeof firebase !== 'undefined' && !firebase.apps.length) {
+        firebase.initializeApp(firebaseConfig);
+        fbAuth = firebase.auth();
+        fbDb = firebase.database();
+      }
+    } catch (e) {}
+
+    const STORAGE_KEY = 'alfa_fitness_tracker_v5';
+    let weightChartInstance = null;
+    let liftChartInstance = null;
+    let state = {
+      lang: 'ar',
+      selectedDay: 'sat',
+      activeView: 'today',
+      includeIbadat: true,
+      carbChoice: 'rice',
+      shifts: { sat: 'morning', sun: 'morning', mon: 'mid', tue: 'mid', wed: 'evening_maskan', thu: 'long_maskan', fri: 'off' },
+      branches: { sat: 'heliopolis', sun: 'heliopolis', mon: 'makram', tue: 'tagamoa', wed: 'maskan', thu: 'maskan', fri: 'heliopolis' },
+      doubleConfig: {
+        sat: { s1: '8:30–3:30', b1: 'heliopolis', s2: '5:00–11:00', b2: 'maskan' },
+        sun: { s1: '8:30–3:30', b1: 'heliopolis', s2: '5:00–11:00', b2: 'maskan' },
+        mon: { s1: '8:30–3:30', b1: 'makram', s2: '5:00–11:00', b2: 'maskan' },
+        tue: { s1: '8:30–3:30', b1: 'tagamoa', s2: '5:00–11:00', b2: 'maskan' },
+        wed: { s1: '8:30–3:30', b1: 'heliopolis', s2: '5:00–11:00', b2: 'maskan' },
+        thu: { s1: '8:30–3:30', b1: 'heliopolis', s2: '5:00–11:00', b2: 'maskan' },
+        fri: { s1: '8:30–3:30', b1: 'heliopolis', s2: '5:00–11:00', b2: 'maskan' }
+      },
+      checks: {},
+      exChecks: {},
+      cardioChecks: {},
+      weightLogs: [{ week: 'البداية / Start', weight: 124 }],
+      liftLogs: {
+        'Incline Chest Press': [],
+        'Chest-Supported Row': [],
+        'Lat Pulldown': [],
+        'Leg Press 45°': [],
+        'Kneeling Leg Curl': [],
+        'Shoulder Press': []
+      }
+    };
+
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) state = { ...state, ...JSON.parse(saved) };
+    } catch (e) {}
+
+    function saveState() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+      if (fbDb && currentUser) {
+        try {
+          fbDb.ref('users/' + currentUser.uid + '/appState').set(state);
+        } catch (e) {}
+      }
+    }
+
+    function getActiveHabits() {
+      return state.includeIbadat ? [...CORE_HABITS, ...IBADAT_HABITS] : [...CORE_HABITS];
+    }
+
+    function branchLabel(b, isEn) {
+      if (b === 'maskan') return isEn ? 'Maskan (~20–30 min)' : 'مسكن (~٢٠–٣٠ د)';
+      if (b === 'makram') return isEn ? 'Makram (~50–60 min)' : 'مكرم (~٥٠–٦٠ د)';
+      if (b === 'tagamoa') return isEn ? 'Tagamoa (~60–90 min)' : 'التجمع (~٦٠–٩٠ د)';
+      return isEn ? 'Heliopolis (~40 min)' : 'مصر الجديدة (~٤٠ د)';
+    }
+
+    function getShiftOptions(shift, branch, dCfg) {
+      const isEn = state.lang === 'en';
+      if (shift === 'off') {
+        return isEn ? [
+          { title: 'Rest Day or Flexible Session', badge: 'Recommended', desc: 'If Friday: full rest & leisure. If another off day: train any time between 6 AM and 3 AM.' },
+          { title: 'Meal Timing', badge: 'Nutrition', desc: 'Boiled eggs breakfast + chicken breast lunch (or clean home meal) + light evening snack.' }
+        ] : [
+          { title: 'يوم راحة أو حركة خفيفة', badge: 'موصى به', desc: 'لو جمعة: راحة تامة وترفيه. لو يوم أجازة تاني: تقدر تتمرن أي وقت يناسبك بين ٦ ص و٣ ف.' },
+          { title: 'ترتيب الوجبات', badge: 'تغذية', desc: 'فطار بيض مسلوق + غدا بانيه أو أكل بيت مشوي + سناك خفيف بالليل.' }
+        ];
+      }
+
+      const commute = branchLabel(branch, isEn);
+
+      if (shift === 'long_maskan') {
+        return isEn ? [
+          { title: 'Option 1: Before Shift (8:30 – 9:45 AM)', badge: 'Best', desc: 'Long Maskan (11:00 AM – 11:00 PM, 20–30 min commute). Eat breakfast 7:30 AM, train 8:30 AM, lunch, leave at 10:25 AM. Pack dinner + snack.' },
+          { title: 'Option 2: After Shift (11:35 PM – 12:30 AM) or Rest Day', badge: 'Optional', desc: 'You arrive home ~11:25 PM. Gym is open until 3 AM for a quick lift, or use work steps as cardio and rest.' }
+        ] : [
+          { title: 'أوبشن ١: الصبح قبل الشفت (٨:٣٠ – ٩:٤٥ ص)', badge: 'الأفضل', desc: 'لونج مسكن (١١ ص – ١١ م، مشوار ٢٠–٣٠ د). تفطر ٧:٣٠ ص، تتمرن ٨:٣٠ ص، تتغدا وتتحرك ١٠:٢٥ ص، وخد معاك عشا وسناك للشغل.' },
+          { title: 'أوبشن ٢: بعد الشغل (١١:٣٥ م) أو يوم راحة', badge: 'اختياري', desc: 'توصل البيت ١١:٢٥ م تقريباً؛ الجيم فاتح لـ ٣ فجراً لو في طاقة، أو اعتبر مشي الشغل هو الكارديو وريح.' }
+        ];
+      }
+
+      if (shift === 'evening_maskan') {
+        return isEn ? [
+          { title: 'Option 1: Afternoon Before Work (1:30 – 2:45 PM)', badge: 'Best', desc: 'Maskan 5:00 – 11:00 PM (20–30 min commute). Eat lunch 3:15 PM, leave at 4:25 PM, finish 11:00 PM, sleep on time.' },
+          { title: 'Option 2: After Work (11:30 PM – 12:30 AM)', badge: 'Backup', desc: 'Home by 11:25 PM; quick session available until 3 AM, though training before 5 PM protects your 5–6h sleep.' }
+        ] : [
+          { title: 'أوبشن ١: قبل الشغل (١:٣٠ – ٢:٤٥ م)', badge: 'الأفضل', desc: 'شفت مسكن (٥ م – ١١ م، مشوار ٢٠–٣٠ د). تتغدا بانيه ٣:١٥ م وتتحرك ٤:٢٥ م، وترجع ١١:٢٥ م تنام على طول.' },
+          { title: 'أوبشن ٢: بعد الشغل (١١:٣٠ م – ١٢:٣٠ ص)', badge: 'احتياطي', desc: 'متاح لأن مشوار مسكن قريب والجيم فاتح لـ ٣ ف، بس قبل الشغل أريح بكتير لنومك.' }
+        ];
+      }
+
+      if (shift === 'long') {
+        const late = branch === 'tagamoa' ? (isEn ? '12:00 – 12:45 AM' : '١٢:٠٠ – ١٢:٤٥ ص') : branch === 'makram' ? (isEn ? '11:30 PM – 12:15 AM' : '١١:٣٠ م – ١٢:١٥ ص') : branch === 'maskan' ? (isEn ? '11:00 – 11:45 PM' : '١١:٠٠ – ١١:٤٥ م') : (isEn ? '11:15 PM – 12:00 AM' : '١١:١٥ م – ١٢:٠٠ ص');
+        return isEn ? [
+          { title: 'Option 1: Work Movement = Cardio (Best)', badge: 'Recommended', desc: `Long shift (8:30 AM – 10:30 PM) at ${commute}. Stick to your packed chicken + extra snack, water & steps, and use as recovery.` },
+          { title: `Option 2: Quick 35-min Lift (${late} or 6:00 AM)`, badge: 'Optional', desc: 'Only if energy allows: 35 min weights without cardio, protecting your 5–6h sleep.' }
+        ] : [
+          { title: 'أوبشن ١: الأفضل ليوم الشفت اللونج (حركة الشغل = الكارديو)', badge: 'موصى به', desc: `في فرع ${commute} الشفت اللونج (٨:٣٠ ص – ١٠:٣٠ م) مجهوده عالي؛ التزم بأكلك (خد معاك البانيه + سناك إضافي) والميه واعتبره يوم راحة.` },
+          { title: `أوبشن ٢: تمرينة سريعة (${late} أو ٦:٠٠ ص)`, badge: 'اختياري', desc: 'لو عندك طاقة: ٣٥ دقيقة حديد بس بدون كارديو، بس متجيش على ساعات نومك.' }
+        ];
+      }
+
+      if (shift === 'double') {
+        const b1 = branchLabel(dCfg.b1, isEn);
+        const b2 = branchLabel(dCfg.b2, isEn);
+        return isEn ? [
+          { title: `Option 1: Early Lift 6:00 – 7:00 AM (Before Shift 1)`, badge: 'Early', desc: `Shift 1 (${dCfg.s1} at ${b1}) + Shift 2 (${dCfg.s2} at ${b2}). Pack 2 meals (chicken + cottage cheese/fruit) for commuting between branches.` },
+          { title: `Option 2: Late Short Session (after ${dCfg.s2}) or Active Recovery`, badge: 'Best', desc: `If finishing at 11 PM in ${b2}, you can hit a 35-min lift after commuting, or treat double-shift days as active recovery.` }
+        ] : [
+          { title: 'أوبشن ١: تمرينة بدري (٦:٠٠ – ٧:٠٠ ص قبل الشفت الأول)', badge: 'بدري', desc: `شفت ١ (${dCfg.s1} في ${b1}) + شفت ٢ (${dCfg.s2} في ${b2}). خد معاك وجبتين (بانيه + قريش/فاكهة) للمواصلات بين الفرعين.` },
+          { title: `أوبشن ٢: بعد الشفت التاني أو تبديل يوم الراحة`, badge: 'الأفضل', desc: `بعد ما تخلص شفت ٢ في ${b2} تقدر تنزل تمرينة مختصرة ٣٥ د (الجيم لـ ٣ ف) أو تعتبر اليوم ده استشفاء نشط.` }
+        ];
+      }
+
+      if (shift === 'morning') {
+        const after = branch === 'tagamoa' ? (isEn ? '5:15 – 6:30 PM' : '٥:١٥ – ٦:٣٠ م') : branch === 'makram' ? (isEn ? '4:45 – 6:00 PM' : '٤:٤٥ – ٦:٠٠ م') : branch === 'maskan' ? (isEn ? '4:15 – 5:30 PM' : '٤:١٥ – ٥:٣٠ م') : (isEn ? '4:30 – 5:45 PM' : '٤:٣٠ – ٥:٤٥ م');
+        return isEn ? [
+          { title: 'Option 1: Before Work (6:00 – 7:00 AM)', badge: 'Early', desc: `Good if you want to finish early (${commute}). Eat breakfast at work.` },
+          { title: `Option 2: After Work (${after})`, badge: 'Best', desc: `Finish at 3:30 PM, commute (${commute}), train, eat dinner, and sleep on time.` }
+        ] : [
+          { title: 'أوبشن ١: قبل الشغل (٦:٠٠ – ٧:٠٠ ص)', badge: 'بدري', desc: `مناسب لو حابب تخلص بدري (${commute}). تفطر بعد الشغل أو تاخد ساندوتش بيض معاك.` },
+          { title: `أوبشن ٢: بعد الشغل (${after})`, badge: 'الأفضل', desc: `تخلص شغل ٣:٣٠ م، توصل تغير وتنزل الجيم (${commute})، وترجع تتعشى وتنام بدري.` }
+        ];
+      }
+
+      const customShifts = {
+        s10_5: {
+          ar: { pre: '٧:٠٠ – ٨:١٥ ص', after: { maskan: '٥:٤٥ – ٧:٠٠ م', heliopolis: '٦:٠٠ – ٧:١٥ م', makram: '٦:١٥ – ٧:٣٠ م', tagamoa: '٦:٤٥ – ٨:٠٠ م' }, best: 'after', leave: { maskan: '٩:٣٠ ص', heliopolis: '٩:١٥ ص', makram: '٩:٠٠ ص', tagamoa: '٨:٣٠ ص' } },
+          en: { pre: '7:00 – 8:15 AM', after: { maskan: '5:45 – 7:00 PM', heliopolis: '6:00 – 7:15 PM', makram: '6:15 – 7:30 PM', tagamoa: '6:45 – 8:00 PM' }, best: 'after', leave: { maskan: '9:30 AM', heliopolis: '9:15 AM', makram: '9:00 AM', tagamoa: '8:30 AM' } }
+        },
+        s12_7: {
+          ar: { pre: '٨:٣٠ – ٩:٤٥ ص', after: { maskan: '٧:٤٥ – ٩:٠٠ م', heliopolis: '٨:٠٠ – ٩:١٥ م', makram: '٨:١٥ – ٩:٣٠ م', tagamoa: '٨:٤٥ – ١٠:٠٠ م' }, best: 'pre', leave: { maskan: '١١:٣٠ ص', heliopolis: '١١:١٥ ص', makram: '١١:٠٠ ص', tagamoa: '١٠:٣٠ ص' } },
+          en: { pre: '8:30 – 9:45 AM', after: { maskan: '7:45 – 9:00 PM', heliopolis: '8:00 – 9:15 PM', makram: '8:15 – 9:30 PM', tagamoa: '8:45 – 10:00 PM' }, best: 'pre', leave: { maskan: '11:30 AM', heliopolis: '11:15 AM', makram: '11:00 AM', tagamoa: '10:30 AM' } }
+        },
+        s1_8: {
+          ar: { pre: '٩:١٥ – ١٠:٣٠ ص', after: { maskan: '٨:٤٥ – ١٠:٠٠ م', heliopolis: '٩:٠٠ – ١٠:١٥ م', makram: '٩:١٥ – ١٠:٣٠ م', tagamoa: '٩:٤٥ – ١١:٠٠ م' }, best: 'pre', leave: { maskan: '١٢:٣٠ م', heliopolis: '١٢:١٥ م', makram: '١٢:٠٠ م', tagamoa: '١١:٣٠ ص' } },
+          en: { pre: '9:15 – 10:30 AM', after: { maskan: '8:45 – 10:00 PM', heliopolis: '9:00 – 10:15 PM', makram: '9:15 – 10:30 PM', tagamoa: '9:45 – 11:00 PM' }, best: 'pre', leave: { maskan: '12:30 PM', heliopolis: '12:15 PM', makram: '12:00 PM', tagamoa: '11:30 AM' } }
+        },
+        s1_1030: {
+          ar: { pre: '٩:١٥ – ١٠:٣٠ ص', after: { maskan: '١١:١٥ م – ١٢:١٥ ص', heliopolis: '١١:٣٠ م – ١٢:٣٠ ص', makram: '١١:٤٥ م – ١٢:٤٥ ص', tagamoa: '١٢:١٥ – ١:١٥ ص' }, best: 'pre', leave: { maskan: '١٢:٣٠ م', heliopolis: '١٢:١٥ م', makram: '١٢:٠٠ م', tagamoa: '١١:٣٠ ص' } },
+          en: { pre: '9:15 – 10:30 AM', after: { maskan: '11:15 PM – 12:15 AM', heliopolis: '11:30 PM – 12:30 AM', makram: '11:45 PM – 12:45 AM', tagamoa: '12:15 – 1:15 AM' }, best: 'pre', leave: { maskan: '12:30 PM', heliopolis: '12:15 PM', makram: '12:00 PM', tagamoa: '11:30 AM' } }
+        },
+        s3_11: {
+          ar: { pre: '١١:٠٠ ص – ١٢:١٥ م', after: { maskan: '١١:٣٠ م – ١٢:٣٠ ص', heliopolis: '١١:٤٥ م – ١٢:٤٥ ص', makram: '١٢:٠٠ – ١:٠٠ ص', tagamoa: '١٢:٣٠ – ١:٣٠ ص' }, best: 'pre', leave: { maskan: '٢:٣٠ م', heliopolis: '٢:١٥ م', makram: '٢:٠٠ م', tagamoa: '١:٣٠ م' } },
+          en: { pre: '11:00 AM – 12:15 PM', after: { maskan: '11:30 PM – 12:30 AM', heliopolis: '11:45 PM – 12:45 AM', makram: '12:00 – 1:00 AM', tagamoa: '12:30 – 1:30 AM' }, best: 'pre', leave: { maskan: '2:30 PM', heliopolis: '2:15 PM', makram: '2:00 PM', tagamoa: '1:30 PM' } }
+        },
+        s2_1030: {
+          ar: { pre: '١٠:٠٠ – ١١:١٥ ص', after: { maskan: '١١:١٥ م – ١٢:١٥ ص', heliopolis: '١١:٣٠ م – ١٢:٣٠ ص', makram: '١١:٤٥ م – ١٢:٤٥ ص', tagamoa: '١٢:١٥ – ١:١٥ ص' }, best: 'pre', leave: { maskan: '١:٣٠ م', heliopolis: '١:١٥ م', makram: '١:٠٠ م', tagamoa: '١٢:٣٠ م' } },
+          en: { pre: '10:00 – 11:15 AM', after: { maskan: '11:15 PM – 12:15 AM', heliopolis: '11:30 PM – 12:30 AM', makram: '11:45 PM – 12:45 AM', tagamoa: '12:15 – 1:15 AM' }, best: 'pre', leave: { maskan: '1:30 PM', heliopolis: '1:15 PM', makram: '1:00 PM', tagamoa: '12:30 PM' } }
+        }
+      };
+
+      if (customShifts[shift]) {
+        const cfg = customShifts[shift][isEn ? 'en' : 'ar'];
+        const br = branch || 'heliopolis';
+        const afterT = cfg.after[br] || cfg.after.heliopolis;
+        const leaveT = cfg.leave[br] || cfg.leave.heliopolis;
+        return isEn ? [
+          { title: `Option 1: Before Work (${cfg.pre})`, badge: cfg.best === 'pre' ? 'Best' : 'Early', desc: `Train before shift, eat lunch, and leave by ${leaveT} (${commute}) to keep your evening free for sleep.` },
+          { title: `Option 2: After Work (${afterT})`, badge: cfg.best === 'after' ? 'Best' : 'Backup', desc: `Commute back (${commute}), train, eat light dinner, and sleep.` }
+        ] : [
+          { title: `أوبشن ١: قبل الشغل (${cfg.pre})`, badge: cfg.best === 'pre' ? 'الأفضل' : 'بدري', desc: `تتمرن قبل الشغل، تتغدا وتتحرك ${leaveT} (${commute}) عشان ترجع بالليل تنام على طول.` },
+          { title: `أوبشن ٢: بعد الشغل (${afterT})`, badge: cfg.best === 'after' ? 'الأفضل' : 'احتياطي', desc: `ترجع من الشغل (${commute}) وتنزل التمرين، وبعده عشا خفيف ونوم.` }
+        ];
+      }
+
+      if (shift === 'mid') {
+        const leave = branch === 'tagamoa' ? (isEn ? '12:30 PM' : '١٢:٣٠ م') : branch === 'makram' ? (isEn ? '1:00 PM' : '١:٠٠ م') : branch === 'maskan' ? (isEn ? '1:30 PM' : '١:٣٠ م') : (isEn ? '1:15 PM' : '١:١٥ م');
+        const late = branch === 'tagamoa' ? (isEn ? '11:00 PM – 12:15 AM' : '١١:٠٠ م – ١٢:١٥ ص') : branch === 'makram' ? (isEn ? '10:30 – 11:45 PM' : '١٠:٣٠ – ١١:٤٥ م') : branch === 'maskan' ? (isEn ? '9:45 – 11:00 PM' : '٩:٤٥ – ١١:٠٠ م') : (isEn ? '10:15 – 11:30 PM' : '١٠:١٥ – ١١:٣٠ م');
+        return isEn ? [
+          { title: 'Option 1: Morning Before Work (10:00 – 11:15 AM)', badge: 'Best', desc: `Breakfast 8:45 AM, train 10:00 AM, lunch, then leave at ${leave} (${commute}).` },
+          { title: `Option 2: After Work (${late})`, badge: 'Backup', desc: 'If you overslept; gym is open until 3 AM, keep post-workout dinner light.' }
+        ] : [
+          { title: 'أوبشن ١: الصبح قبل الشغل (١٠:٠٠ – ١١:١٥ ص)', badge: 'الأفضل', desc: `تفطر ٨:٤٥ ص، تتمرن ١٠:٠٠ ص، تتغدا بانيه وترجع تتحرك للشغل ${leave} (${commute}).` },
+          { title: `أوبشن ٢: بعد الشغل (${late})`, badge: 'احتياطي', desc: 'لو صحيت متأخر ومالحقتش الصبح، الجيم فاتح لـ ٣ فجراً بس خلي العشا خفيف عشان النوم.' }
+        ];
+      }
+
+      // evening 3:30-10:30
+      const leave = branch === 'tagamoa' ? (isEn ? '2:00 PM' : '٢:٠٠ م') : branch === 'makram' ? (isEn ? '2:30 PM' : '٢:٣٠ م') : branch === 'maskan' ? (isEn ? '3:00 PM' : '٣:٠٠ م') : (isEn ? '2:45 PM' : '٢:٤٥ م');
+      const late = branch === 'tagamoa' ? (isEn ? '12:15 – 1:15 AM' : '١٢:١٥ – ١:١٥ ص') : branch === 'makram' ? (isEn ? '11:45 PM – 12:45 AM' : '١١:٤٥ م – ١٢:٤٥ ص') : branch === 'maskan' ? (isEn ? '11:15 PM – 12:15 AM' : '١١:١٥ م – ١٢:١٥ ص') : (isEn ? '11:30 PM – 12:30 AM' : '١١:٣٠ م – ١٢:٣٠ ص');
+      return isEn ? [
+        { title: 'Option 1: Noon Before Work (11:30 AM – 12:45 PM)', badge: 'Best', desc: `Breakfast 10:00 AM, train 11:30 AM, lunch, then leave at ${leave} (${commute}) to protect sleep.` },
+        { title: `Option 2: After Work (${late})`, badge: 'Backup', desc: 'Available until 3 AM, but use only as backup so it doesn’t cut into your 5–6h sleep.' }
+      ] : [
+        { title: 'أوبشن ١: الظهر قبل الشغل (١١:٣٠ ص – ١٢:٤٥ م)', badge: 'الأفضل', desc: `تفطر ١٠:٠٠ ص، تتمرن ١١:٣٠ ص، تتغدا بانيه وتتحرك ${leave} (${commute}) عشان تحافظ على نومك.` },
+        { title: `أوبشن ٢: بعد الشغل (${late})`, badge: 'احتياطي', desc: 'متاح لأن الجيم مفتوح لـ ٣ فجراً، لكن خليه للطوارئ عشان ميسحبش من ساعات نومك (٥–٦ س).' }
+      ];
+    }
+
+    function applyStaticTranslations() {
+      const t = I18N[state.lang];
+      document.documentElement.lang = state.lang;
+      document.documentElement.dir = state.lang === 'ar' ? 'rtl' : 'ltr';
+
+      document.getElementById('hdrTitle').textContent = t.hdrTitle;
+      document.getElementById('hdrSub').textContent = t.hdrSub;
+      document.getElementById('langToggleLabel').textContent = t.langBtn;
+      document.getElementById('accountBtnLabel').textContent = currentUser ? (currentUser.displayName || currentUser.email.split('@')[0]) : t.accBtn;
+      document.getElementById('accModalTitle').textContent = t.accTitle;
+      document.getElementById('accNote').textContent = t.accNote;
+      document.getElementById('googleSignInLabel').textContent = t.gSignIn;
+      document.getElementById('googleSignOutBtn').textContent = t.gSignOut;
+      document.getElementById('exportLabel').textContent = t.expLbl;
+      document.getElementById('importLabel').textContent = t.impLbl;
+      document.getElementById('modeToggleLabel').textContent = state.includeIbadat ? t.modeWith : t.modeFit;
+      document.getElementById('resetWeekLabel').textContent = t.resetBtn;
+      document.getElementById('quickExportLabel').textContent = t.quickExp;
+      document.getElementById('ratingTitle').textContent = t.ratingTitle;
+      document.getElementById('ratingSub').textContent = t.ratingSub;
+      document.getElementById('chooseDayLabel').textContent = t.chooseDay;
+      document.getElementById('navToday').textContent = t.nav.today;
+      document.getElementById('navWorkout').textContent = t.nav.workout;
+      document.getElementById('navFood').textContent = t.nav.food;
+      document.getElementById('navProgress').textContent = t.nav.progress;
+      document.getElementById('navWeekly').textContent = t.nav.weekly;
+      document.getElementById('shiftCardTitle').textContent = t.shiftCardTitle;
+      document.getElementById('shiftCardSub').textContent = t.shiftCardSub;
+      document.getElementById('shiftLabel').textContent = t.shiftLabel;
+      document.getElementById('branchLabel').textContent = t.branchLabel;
+      document.getElementById('doublePanelTitle').textContent = t.doublePanelTitle;
+      document.getElementById('ds1Title').textContent = t.ds1Title;
+      document.getElementById('ds2Title').textContent = t.ds2Title;
+      document.getElementById('dailyChecklistTitle').textContent = t.dailyChecklistTitle;
+      document.getElementById('jointTitle').textContent = t.jointTitle;
+      document.getElementById('jointList').innerHTML = t.joints.map(j => `<li>${j}</li>`).join('');
+      document.getElementById('foodPlanTitle').textContent = t.foodPlanTitle;
+      document.getElementById('carbLabel').textContent = t.carbLabel;
+      document.getElementById('weightTrackerTitle').textContent = t.weightTrackerTitle;
+      document.getElementById('weightTrackerSub').textContent = t.weightTrackerSub;
+      document.getElementById('weightWeekInput').placeholder = t.weightWeekPh;
+      document.getElementById('weightValInput').placeholder = t.weightValPh;
+      document.getElementById('weightSubmitBtn').textContent = t.weightSubmit;
+      document.getElementById('liftTrackerTitle').textContent = t.liftTrackerTitle;
+      document.getElementById('liftTrackerSub').textContent = t.liftTrackerSub;
+      document.getElementById('liftWeightInput').placeholder = t.liftValPh;
+      document.getElementById('liftRepsInput').placeholder = t.liftRepsPh;
+      document.getElementById('liftSubmitBtn').textContent = t.liftSubmit;
+      document.getElementById('weeklyMatrixTitle').textContent = t.weeklyMatrixTitle;
+      document.getElementById('weeklyMatrixHint').textContent = t.weeklyMatrixHint;
+      document.getElementById('modalTitle').textContent = t.modalTitle;
+      document.getElementById('modalDesc').textContent = t.modalDesc;
+      document.getElementById('cancelResetBtn').textContent = t.cancel;
+      document.getElementById('confirmResetBtn').textContent = t.confirm;
+
+      document.getElementById('shiftSelect').innerHTML = t.shifts.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
+      document.getElementById('branchSelect').innerHTML = t.branches.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
+      document.getElementById('ds1Time').innerHTML = t.singleShifts.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
+      document.getElementById('ds2Time').innerHTML = t.singleShifts.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
+      document.getElementById('ds1Branch').innerHTML = t.branches.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
+      document.getElementById('ds2Branch').innerHTML = t.branches.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
+      document.getElementById('carbSelect').innerHTML = t.carbs.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
+      document.getElementById('foodKpis').innerHTML = t.foodKpis.map(([k, v], idx) => `
+        <div class="bg-white rounded-xl border border-slate-200 p-3 text-center">
+          <div class="text-xs text-slate-500 font-semibold">${k}</div>
+          <div class="text-base font-extrabold ${idx === 3 ? 'text-amber-700' : 'text-[#0f4c5c]'} mt-0.5">${v}</div>
+        </div>
+      `).join('');
+    }
+
+    function renderDayTabs() {
+      const container = document.getElementById('dayTabs');
+      container.innerHTML = DAYS.map(d => {
+        const active = d.id === state.selectedDay;
+        const label = state.lang === 'ar' ? d.arShort : d.enShort;
+        return `<button type="button" data-day="${d.id}" class="day-tab-btn py-2 px-1 rounded-lg text-xs font-bold transition border ${active ? 'bg-[#0f4c5c] text-white border-[#0f4c5c]' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'}">${label}</button>`;
+      }).join('');
+      container.querySelectorAll('.day-tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.selectedDay = btn.dataset.day;
+          saveState();
+          function updateAuthUI() {
+      const signInBtn = document.getElementById('googleSignInBtn');
+      const signedBox = document.getElementById('signedInUserBox');
+      if (currentUser) {
+        signInBtn.classList.add('hidden');
+        signedBox.classList.remove('hidden');
+        document.getElementById('signedInName').textContent = currentUser.displayName || 'Google User';
+        document.getElementById('signedInEmail').textContent = currentUser.email || '';
+      } else {
+        signInBtn.classList.remove('hidden');
+        signedBox.classList.add('hidden');
+      }
+    }
+
+    document.getElementById('accountBtn').addEventListener('click', () => {
+      document.getElementById('accStatusMsg').classList.add('hidden');
+      updateAuthUI();
+      document.getElementById('accountModal').classList.remove('hidden');
+    });
+
+    document.getElementById('closeAccountBtn').addEventListener('click', () => {
+      document.getElementById('accountModal').classList.add('hidden');
+    });
+
+    document.getElementById('googleSignInBtn').addEventListener('click', () => {
+      const msg = document.getElementById('accStatusMsg');
+      if (!fbAuth) {
+        msg.textContent = state.lang === 'ar' ? 'افتح لينك GitHub Pages عشان تسجل دخول بجوجل.' : 'Open the hosted GitHub Pages link to sign in with Google.';
+        msg.classList.remove('hidden');
+        return;
+      }
+      msg.textContent = state.lang === 'ar' ? 'جاري فتح نافذة جوجل...' : 'Opening Google Sign-In...';
+      msg.classList.remove('hidden');
+      const provider = new firebase.auth.GoogleAuthProvider();
+      fbAuth.signInWithPopup(provider).then(() => {
+        msg.textContent = I18N[state.lang].accSaved;
+        msg.classList.remove('hidden');
+      }).catch((err) => {
+        msg.textContent = err.code ? `${err.code}: ${err.message}` : (err.message || 'Sign-in failed');
+        msg.classList.remove('hidden');
+      });
+    });
+
+    document.getElementById('googleSignOutBtn').addEventListener('click', () => {
+      if (fbAuth) fbAuth.signOut();
+    });
+
+    if (fbAuth) {
+      fbAuth.onAuthStateChanged((user) => {
+        currentUser = user;
+        updateAuthUI();
+        if (user && fbDb) {
+          fbDb.ref('users/' + user.uid + '/appState').once('value').then((snap) => {
+            const cloudData = snap.val();
+            if (cloudData && typeof cloudData === 'object') {
+              state = { ...state, ...cloudData };
+              try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+            } else {
+              saveState();
+            }
+            renderAll();
+          }).catch(() => renderAll());
+        } else {
+          renderAll();
+        }
+      });
+    }
+
+    function triggerJsonExport() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'life-system-backup.json';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    document.getElementById('quickExportBtn').addEventListener('click', triggerJsonExport);
+    document.getElementById('exportBackupBtn').addEventListener('click', triggerJsonExport);
+
+    document.getElementById('workoutCardioBtn').addEventListener('click', () => {
+      if (!state.cardioChecks) state.cardioChecks = {};
+      state.cardioChecks[state.selectedDay] = !state.cardioChecks[state.selectedDay];
+      saveState();
+      renderWorkout();
+      lucide.createIcons();
+    });
+
+    document.getElementById('liftExerciseSelect').addEventListener('change', () => {
+      renderProgress();
+    });
+
+    document.getElementById('importBackupInput').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const msg = document.getElementById('accStatusMsg');
+        try {
+          const imported = JSON.parse(reader.result);
+          if (imported && typeof imported === 'object' && imported.shifts) {
+            state = { ...state, ...imported };
+            saveState();
+            msg.textContent = I18N[state.lang].accImpOk;
+            msg.classList.remove('hidden');
+            renderAll();
+          } else {
+            throw new Error('Invalid');
+          }
+        } catch (err) {
+          msg.textContent = I18N[state.lang].accImpErr;
+          msg.classList.remove('hidden');
+        }
+      };
+      reader.readAsText(file);
+    });
+
+    renderAll();
+        });
+      });
+    }
+
+    function renderShiftSection() {
+      const t = I18N[state.lang];
+      const dayObj = DAYS.find(d => d.id === state.selectedDay);
+      document.getElementById('selectedDayTitle').textContent = t.dayTitle(state.lang === 'ar' ? dayObj.ar : dayObj.en);
+      const shiftSel = document.getElementById('shiftSelect');
+      const branchSel = document.getElementById('branchSelect');
+      const curShift = state.shifts[state.selectedDay] || 'morning';
+      shiftSel.value = curShift;
+
+      // Auto-select Maskan branch if user picks Maskan-specific shift
+      if (curShift === 'long_maskan' || curShift === 'evening_maskan') {
+        state.branches[state.selectedDay] = 'maskan';
+      }
+      branchSel.value = state.branches[state.selectedDay] || 'heliopolis';
+
+      const isDouble = curShift === 'double';
+      document.getElementById('singleBranchWrap').classList.toggle('hidden', isDouble);
+      document.getElementById('doubleShiftPanel').classList.toggle('hidden', !isDouble);
+
+      const dCfg = state.doubleConfig[state.selectedDay] || { s1: '8:30–3:30', b1: 'heliopolis', s2: '5:00–11:00', b2: 'maskan' };
+      document.getElementById('ds1Time').value = dCfg.s1;
+      document.getElementById('ds1Branch').value = dCfg.b1;
+      document.getElementById('ds2Time').value = dCfg.s2;
+      document.getElementById('ds2Branch').value = dCfg.b2;
+
+      const options = getShiftOptions(curShift, branchSel.value, dCfg);
+      document.getElementById('shiftOptionsBox').innerHTML = options.map(opt => `
+        <div class="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-1">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs sm:text-sm font-extrabold text-[#0f4c5c]">${opt.title}</span>
+            <span class="text-[11px] font-bold px-2 py-0.5 rounded-full flex-shrink-0 ${opt.badge === 'الأفضل' || opt.badge === 'موصى به' || opt.badge === 'Best' || opt.badge === 'Recommended' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">${opt.badge}</span>
+          </div>
+          <p class="text-xs text-slate-600 leading-relaxed">${opt.desc}</p>
+        </div>
+      `).join('');
+    }
+
+    function renderHabits() {
+      const t = I18N[state.lang];
+      const habits = getActiveHabits();
+      const dayChecks = state.checks[state.selectedDay] || {};
+      let done = 0;
+      const html = habits.map(h => {
+        const isRestWorkout = state.selectedDay === 'fri' && h.id === 'workout';
+        const checked = isRestWorkout ? true : !!dayChecks[h.id];
+        if (checked) done++;
+        const lbl = isRestWorkout ? t.restWorkoutLabel : (state.lang === 'ar' ? h.ar : h.en);
+        return `
+          <button type="button" data-habit="${h.id}" ${isRestWorkout ? 'disabled' : ''} class="habit-btn check-card ${checked ? 'checked' : ''} w-full text-start p-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 transition flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5">
+              <div class="w-8 h-8 rounded-lg flex items-center justify-center ${checked ? 'bg-emerald-500 text-white' : 'bg-slate-100 text-slate-500'}">
+                <i data-lucide="${h.icon}" class="w-4 h-4"></i>
+              </div>
+              <span class="text-sm font-bold ${checked ? 'text-emerald-900' : 'text-slate-700'}">${lbl}</span>
+            </div>
+            <div class="w-6 h-6 rounded-md border-2 flex items-center justify-center ${checked ? 'bg-emerald-500 border-emerald-500 text-white' : 'border-slate-300 bg-white'}">
+              ${checked ? '<i data-lucide="check" class="w-4 h-4"></i>' : ''}
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      document.getElementById('habitList').innerHTML = html;
+      const pct = Math.round((done / habits.length) * 100);
+      document.getElementById('dailyProgressText').textContent = `${done} / ${habits.length}`;
+      document.getElementById('dailyProgressBar').style.width = `${pct}%`;
+
+      document.querySelectorAll('.habit-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const hid = btn.dataset.habit;
+          if (!state.checks[state.selectedDay]) state.checks[state.selectedDay] = {};
+          state.checks[state.selectedDay][hid] = !state.checks[state.selectedDay][hid];
+          saveState();
+          renderAll();
+        });
+      });
+
+      let totalPossible = DAYS.length * habits.length;
+      let totalDone = 0;
+      DAYS.forEach(d => {
+        const dc = state.checks[d.id] || {};
+        habits.forEach(h => {
+          if (d.id === 'fri' && h.id === 'workout') totalDone++;
+          else if (dc[h.id]) totalDone++;
+        });
+      });
+      const weekPct = Math.round((totalDone / totalPossible) * 100);
+      document.getElementById('weeklyScoreBadge').textContent = t.weekScore(weekPct);
+      updateOverallRating(weekPct);
+    }
+
+    function renderWorkout() {
+      const t = I18N[state.lang];
+      const w = WORKOUTS[state.selectedDay][state.lang];
+      document.getElementById('workoutTitle').textContent = w.title;
+      document.getElementById('workoutSubtitle').textContent = w.subtitle;
+      const cBtn = document.getElementById('workoutCardioBtn');
+      const cDone = !!(state.cardioChecks && state.cardioChecks[state.selectedDay]);
+      cBtn.className = `text-xs font-bold px-3 py-2 rounded-xl border transition flex items-center gap-2 self-start ${cDone ? 'bg-emerald-50 border-emerald-400 text-emerald-900' : 'bg-cyan-50 border-cyan-200 text-[#0f4c5c] hover:bg-cyan-100'}`;
+      cBtn.innerHTML = `<span>${t.cardioPrefix} ${w.cardio}</span><span class="w-5 h-5 rounded border-2 inline-flex items-center justify-center ${cDone ? 'bg-emerald-500 border-emerald-500 text-white' : 'border-[#0f4c5c] bg-white'}">${cDone ? '<i data-lucide="check" class="w-3.5 h-3.5"></i>' : ''}</span>`;
+
+      const exState = state.exChecks[state.selectedDay] || {};
+      document.getElementById('exerciseList').innerHTML = w.exercises.map((ex, idx) => {
+        const checked = !!exState[idx];
+        return `
+          <button type="button" data-ex="${idx}" class="ex-btn w-full text-start p-3 rounded-xl border ${checked ? 'bg-emerald-50 border-emerald-300' : 'bg-slate-50 border-slate-200'} transition flex items-center justify-between gap-3">
+            <span class="text-xs sm:text-sm font-bold ${checked ? 'line-through text-emerald-800' : 'text-slate-800'}">${ex}</span>
+            <div class="w-5 h-5 rounded border-2 flex-shrink-0 flex items-center justify-center ${checked ? 'bg-emerald-500 border-emerald-500 text-white' : 'border-slate-300 bg-white'}">
+              ${checked ? '<i data-lucide="check" class="w-3.5 h-3.5"></i>' : ''}
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      document.querySelectorAll('.ex-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const idx = btn.dataset.ex;
+          if (!state.exChecks[state.selectedDay]) state.exChecks[state.selectedDay] = {};
+          state.exChecks[state.selectedDay][idx] = !state.exChecks[state.selectedDay][idx];
+          saveState();
+          renderWorkout();
+          lucide.createIcons();
+        });
+      });
+    }
+
+    function renderFood() {
+      const isEn = state.lang === 'en';
+      const carbSelect = document.getElementById('carbSelect');
+      carbSelect.value = state.carbChoice;
+      const carbText = isEn
+        ? (state.carbChoice === 'rice' ? '6–8 tbsp cooked Egyptian rice (prepped weekly)' : state.carbChoice === 'potato' ? '2 medium boiled/baked potatoes' : '1/2 Baladi loaf (easy work sandwich)')
+        : (state.carbChoice === 'rice' ? '٦–٨ معالق رز مصري مطبوخ (متحضر أول الأسبوع)' : state.carbChoice === 'potato' ? 'حبتين بطاطس مسلوقة أو مشوية' : 'نص رغيف بلدي (ساندوتش للشغل)');
+      const meals = isEn ? [
+        { title: '1. Breakfast (Fixed Base)', main: '4–5 boiled eggs + 1/2 Baladi loaf + fresh veggies (cucumber / tomato / arugula).', alt: 'Swap: 3 eggs + 150 g cottage cheese + 1/2 loaf.' },
+        { title: '2. Lunch / Work Meal (Main)', main: `200 g chicken breast bag (cooked with onion & light oil) + ${carbText} + salad.`, alt: 'Swap: Clean grilled/boiled home meal or 2 drained tuna cans.' },
+        { title: '3. Snacks / Light Dinner', main: '150–200 g cottage cheese or 1 yogurt + 1 fruit + cucumber.', alt: 'Swap: 2 boiled eggs, small fava beans bowl with lemon, or oil-free homemade popcorn.' }
+      ] : [
+        { title: '١. الفطار (الأساس الثابت)', main: '٤–٥ بيضات مسلوقين + نص رغيف بلدي + خضار (خيار / طماطم / جرجير).', alt: 'البديل: ٣ بيضات + ١٥٠ جم جبنة قريش + نص رغيف.' },
+        { title: '٢. الغدا / الشغل (الوجبة الرئيسية)', main: `كيس بانيه (٢٠٠ جم متشوح ببصل وزيت خفيف) + ${carbText} + سلطة.`, alt: 'البديل: أكل البيت لو مشوي أو مسلوق بدون زيوت تقيلة، أو تونة مصفاة.' },
+        { title: '٣. السناكس / العشا الخفيف', main: '١٥٠–٢٠٠ جم جبنة قريش أو علبة زبادي + ثمرة فاكهة + خيار.', alt: 'البديل: بيضتين مسلوقين أو طبق فول صغير بالليمون أو فشار بيتي بدون زيت.' }
+      ];
+      document.getElementById('mealCards').innerHTML = meals.map(m => `
+        <div class="rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-1">
+          <div class="text-sm font-extrabold text-[#0f4c5c]">${m.title}</div>
+          <div class="text-xs sm:text-sm font-semibold text-slate-800">${m.main}</div>
+          <div class="text-xs text-slate-500">${m.alt}</div>
+        </div>
+      `).join('');
+    }
+
+    function renderProgress() {
+      const t = I18N[state.lang];
+      const isEn = state.lang === 'en';
+      const logs = state.weightLogs || [{ week: 'Start', weight: 124 }];
+      const firstW = logs[0].weight;
+      const latestW = logs[logs.length - 1].weight;
+      const diff = (latestW - firstW).toFixed(1);
+      const unit = isEn ? 'kg' : 'كجم';
+      const diffText = diff == 0 ? `${isEn ? 'Current' : 'الوزن الحالي'}: ${latestW} ${unit}` :
+                       diff < 0 ? `${isEn ? 'Current' : 'الوزن الحالي'}: ${latestW} ${unit} (${isEn ? 'Lost' : 'خسرت'} ${Math.abs(diff)} ${unit})` :
+                       `${isEn ? 'Current' : 'الوزن الحالي'}: ${latestW} ${unit} (+${diff} ${unit})`;
+      document.getElementById('weightDeltaBadge').textContent = diffText;
+
+      document.getElementById('weightHistoryList').innerHTML = logs.map((l, idx) => `
+        <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 text-xs font-bold text-slate-700 border border-slate-200">
+          <span>${l.week}: ${l.weight} ${unit}</span>
+          ${idx > 0 ? `<button type="button" data-widx="${idx}" class="del-weight-btn text-red-500 hover:text-red-700 font-extrabold">×</button>` : ''}
+        </div>
+      `).join('');
+
+      document.querySelectorAll('.del-weight-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.weightLogs.splice(Number(btn.dataset.widx), 1);
+          saveState();
+          renderProgress();
+        });
+      });
+
+      const ctx = document.getElementById('weightChart').getContext('2d');
+      if (weightChartInstance) weightChartInstance.destroy();
+      if (typeof Chart !== 'undefined') {
+        weightChartInstance = new Chart(ctx, {
+          type: 'line',
+          data: {
+            labels: logs.map(l => l.week),
+            datasets: [{
+              label: unit,
+              data: logs.map(l => l.weight),
+              borderColor: '#0f4c5c',
+              backgroundColor: 'rgba(15, 76, 92, 0.12)',
+              borderWidth: 2.5,
+              tension: 0.25,
+              fill: true,
+              pointRadius: 4,
+              pointBackgroundColor: '#d97706'
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              y: { suggestedMin: Math.max(70, Math.min(...logs.map(l => l.weight)) - 3), suggestedMax: Math.max(...logs.map(l => l.weight)) + 2 }
+            }
+          }
+        });
+      }
+
+      const selectedLiftEx = document.getElementById('liftExerciseSelect').value;
+      document.getElementById('liftChartTitle').textContent = t.liftChartLbl(selectedLiftEx);
+      const exArr = (state.liftLogs && state.liftLogs[selectedLiftEx]) ? state.liftLogs[selectedLiftEx] : [];
+      const liftCtx = document.getElementById('liftChart').getContext('2d');
+      if (liftChartInstance) liftChartInstance.destroy();
+      if (typeof Chart !== 'undefined') {
+        const labels = exArr.length ? exArr.map((_, i) => `#${i + 1}`) : ['—'];
+        const dataVals = exArr.length ? exArr.map(x => typeof x === 'object' ? x.w : x) : [0];
+        liftChartInstance = new Chart(liftCtx, {
+          type: 'line',
+          data: {
+            labels,
+            datasets: [{
+              label: unit,
+              data: dataVals,
+              borderColor: '#d97706',
+              backgroundColor: 'rgba(217, 119, 6, 0.14)',
+              borderWidth: 2.5,
+              tension: 0.25,
+              fill: true,
+              pointRadius: 4,
+              pointBackgroundColor: '#0f4c5c'
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: { y: { beginAtZero: exArr.length === 0 } }
+          }
+        });
+      }
+
+      const allExercises = Array.from(document.getElementById('liftExerciseSelect').options).map(o => o.value);
+      const lifts = state.liftLogs || {};
+      allExercises.forEach(ex => { if (!lifts[ex]) lifts[ex] = []; });
+      document.getElementById('liftLogsGrid').innerHTML = allExercises.map(exName => {
+        const arr = lifts[exName] || [];
+        const lastItem = arr.length ? arr[arr.length - 1] : null;
+        const latest = lastItem
+          ? (typeof lastItem === 'object' ? `${lastItem.w} ${unit} × ${lastItem.r}` : `${lastItem} ${unit}`)
+          : t.unlogged;
+        const history = arr.length > 0 ? t.liftHist(arr) : t.liftPrompt;
+        return `
+          <div class="rounded-xl border border-slate-200 bg-slate-50 p-3 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="text-xs sm:text-sm font-extrabold text-[#0f4c5c] truncate">${exName}</div>
+              <div class="text-[11px] text-slate-500 mt-0.5 break-words">${history}</div>
+            </div>
+            <div class="flex items-center gap-1.5 flex-shrink-0">
+              <span class="text-xs font-extrabold px-2.5 py-1 rounded-lg ${arr.length ? 'bg-amber-100 text-amber-900' : 'bg-slate-200 text-slate-600'}">${latest}</span>
+              ${arr.length ? `<button type="button" data-dellift="${exName}" class="del-lift-btn text-xs font-extrabold text-red-500 hover:text-red-700 px-1">×</button>` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      document.querySelectorAll('.del-lift-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const ex = btn.dataset.dellift;
+          if (state.liftLogs[ex] && state.liftLogs[ex].length) {
+            state.liftLogs[ex].pop();
+            saveState();
+            renderAll();
+          }
+        });
+      });
+    }
+
+    function renderWeeklyTable() {
+      const t = I18N[state.lang];
+      const habits = getActiveHabits();
+      document.getElementById('weeklyTableHead').innerHTML = `
+        <tr class="bg-[#0f4c5c] text-white">
+          <th class="p-2.5 text-start">${t.dayCol}</th>
+          ${habits.map(h => `<th class="p-2.5 text-center">${state.lang === 'ar' ? h.ar : h.en}</th>`).join('')}
+        </tr>
+      `;
+      document.getElementById('weeklyTableBody').innerHTML = DAYS.map((d, rowIdx) => {
+        const dc = state.checks[d.id] || {};
+        return `
+          <tr class="${rowIdx % 2 === 1 ? 'bg-slate-50' : 'bg-white'} border-b border-slate-200">
+            <td class="p-2.5 font-extrabold text-[#0f4c5c]">${state.lang === 'ar' ? d.ar : d.en}</td>
+            ${habits.map(h => {
+              if (d.id === 'fri' && h.id === 'workout') {
+                return `<td class="p-2 text-center text-xs font-bold text-slate-400">${t.restCell}</td>`;
+              }
+              const checked = !!dc[h.id];
+              return `
+                <td class="p-2 text-center">
+                  <button type="button" data-wday="${d.id}" data-whabit="${h.id}" class="week-cell-btn w-7 h-7 rounded-md border-2 inline-flex items-center justify-center transition ${checked ? 'bg-emerald-500 border-emerald-500 text-white' : 'border-slate-300 bg-white hover:border-[#0f4c5c]'}">
+                    ${checked ? '<i data-lucide="check" class="w-4 h-4"></i>' : ''}
+                  </button>
+                </td>
+              `;
+            }).join('')}
+          </tr>
+        `;
+      }).join('');
+
+      document.querySelectorAll('.week-cell-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const d = btn.dataset.wday;
+          const h = btn.dataset.whabit;
+          if (!state.checks[d]) state.checks[d] = {};
+          state.checks[d][h] = !state.checks[d][h];
+          saveState();
+          renderAll();
+        });
+      });
+    }
+
+    function updateNavViews() {
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const active = btn.dataset.view === state.activeView;
+        btn.classList.toggle('tab-active', active);
+        btn.classList.toggle('tab-inactive', !active);
+      });
+      ['today', 'workout', 'food', 'progress', 'weekly'].forEach(v => {
+        document.getElementById(`view-${v}`).classList.toggle('hidden', v !== state.activeView);
+      });
+      if (state.activeView === 'progress') renderProgress();
+    }
+
+    function updateOverallRating(weekPct) {
+      const logs = state.weightLogs || [{ week: 'Start', weight: 124 }];
+      const startW = logs[0].weight || 124;
+      const latestW = logs[logs.length - 1].weight || 124;
+      const weightPts = Math.max(0, Math.min(40, ((startW - latestW) / 34) * 40));
+
+      let strengthPts = 0;
+      const lifts = state.liftLogs || {};
+      Object.keys(lifts).forEach(ex => {
+        const arr = lifts[ex] || [];
+        if (arr.length >= 2) {
+          const firstVal = typeof arr[0] === 'object' ? arr[0].w : arr[0];
+          const lastVal = typeof arr[arr.length - 1] === 'object' ? arr[arr.length - 1].w : arr[arr.length - 1];
+          if (lastVal > firstVal) {
+            strengthPts += Math.min(5, 2 + ((lastVal - firstVal) / 5));
+          } else {
+            strengthPts += 0.5;
+          }
+        } else if (arr.length === 1) {
+          strengthPts += 0.5;
+        }
+      });
+      strengthPts = Math.min(30, strengthPts);
+
+      const habitPts = Math.max(0, Math.min(10, ((weekPct || 0) / 100) * 10));
+      const totalRating = Math.min(100, Math.max(20, Math.round(20 + weightPts + strengthPts + habitPts)));
+
+      document.getElementById('overallRatingBadge').textContent = `${totalRating}%`;
+      document.getElementById('overallRatingBar').style.width = `${totalRating}%`;
+    }
+
+    function renderAll() {
+      applyStaticTranslations();
+      renderDayTabs();
+      renderShiftSection();
+      renderHabits();
+      renderWorkout();
+      renderFood();
+      renderProgress();
+      renderWeeklyTable();
+      updateNavViews();
+      lucide.createIcons();
+    }
+
+    document.getElementById('langToggleBtn').addEventListener('click', () => {
+      state.lang = state.lang === 'ar' ? 'en' : 'ar';
+      saveState();
+      renderAll();
+    });
+
+    document.querySelectorAll('.nav-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.activeView = btn.dataset.view;
+        saveState();
+        updateNavViews();
+      });
+    });
+
+    document.getElementById('shiftSelect').addEventListener('change', (e) => {
+      state.shifts[state.selectedDay] = e.target.value;
+      saveState();
+      renderShiftSection();
+    });
+
+    document.getElementById('branchSelect').addEventListener('change', (e) => {
+      state.branches[state.selectedDay] = e.target.value;
+      saveState();
+      renderShiftSection();
+    });
+
+    ['ds1Time', 'ds1Branch', 'ds2Time', 'ds2Branch'].forEach(id => {
+      document.getElementById(id).addEventListener('change', () => {
+        if (!state.doubleConfig[state.selectedDay]) {
+          state.doubleConfig[state.selectedDay] = { s1: '8:30–3:30', b1: 'heliopolis', s2: '5:00–11:00', b2: 'maskan' };
+        }
+        state.doubleConfig[state.selectedDay].s1 = document.getElementById('ds1Time').value;
+        state.doubleConfig[state.selectedDay].b1 = document.getElementById('ds1Branch').value;
+        state.doubleConfig[state.selectedDay].s2 = document.getElementById('ds2Time').value;
+        state.doubleConfig[state.selectedDay].b2 = document.getElementById('ds2Branch').value;
+        saveState();
+        renderShiftSection();
+      });
+    });
+
+    document.getElementById('carbSelect').addEventListener('change', (e) => {
+      state.carbChoice = e.target.value;
+      saveState();
+      renderFood();
+    });
+
+    document.getElementById('weightForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const week = document.getElementById('weightWeekInput').value.trim();
+      const weight = parseFloat(document.getElementById('weightValInput').value);
+      if (!week || isNaN(weight)) return;
+      state.weightLogs.push({ week, weight });
+      saveState();
+      document.getElementById('weightWeekInput').value = '';
+      document.getElementById('weightValInput').value = '';
+      renderAll();
+    });
+
+    document.getElementById('liftForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const ex = document.getElementById('liftExerciseSelect').value;
+      const w = parseFloat(document.getElementById('liftWeightInput').value);
+      const r = parseInt(document.getElementById('liftRepsInput').value, 10);
+      if (!ex || isNaN(w) || isNaN(r)) return;
+      if (!state.liftLogs[ex]) state.liftLogs[ex] = [];
+      state.liftLogs[ex].push({ w, r });
+      saveState();
+      document.getElementById('liftWeightInput').value = '';
+      document.getElementById('liftRepsInput').value = '';
+      renderAll();
+    });
+
+    document.getElementById('modeToggleBtn').addEventListener('click', () => {
+      state.includeIbadat = !state.includeIbadat;
+      saveState();
+      renderAll();
+    });
+
+    document.getElementById('resetWeekBtn').addEventListener('click', () => {
+      document.getElementById('resetModal').classList.remove('hidden');
+    });
+
+    document.getElementById('cancelResetBtn').addEventListener('click', () => {
+      document.getElementById('resetModal').classList.add('hidden');
+    });
+
+    document.getElementById('confirmResetBtn').addEventListener('click', () => {
+      state.checks = {};
+      state.exChecks = {};
+      state.cardioChecks = {};
+      saveState();
+      document.getElementById('resetModal').classList.add('hidden');
+      renderAll();
+    });
+
+    renderAll();
+  </script>
+</body>
+</html>
